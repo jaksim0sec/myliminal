@@ -1,0 +1,89 @@
+/* 로그인 */
+#log .fld label {
+  flex: none;
+  width: 42px;
+}
+#log .fld input {
+  flex: 1;
+  min-width: 0;
+  font: 600 16px/1 var(--ft);
+  color: #fff;
+  border: 0;
+  outline: 0;
+  background: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#log .fld input::placeholder {
+  color: #ffffff80;
+}
+#log input:-webkit-autofill {
+  -webkit-text-fill-color: #fff;
+  transition: background-color 99999s;
+}
+#logS {
+  flex: none;
+  opacity: 0.55;
+}
+#logS.on {
+  opacity: 1;
+}
+#logE {
+  min-height: 20px;
+  padding: 8px 10px 6px;
+  color: #ffb4a6;
+  font: 600 13.5px/1.4 var(--ft);
+  word-break: keep-all;
+}
+#logG {
+  width: 100%;
+  margin: 0;
+  border: 0;
+}
+/* 키보드가 뜨면 칸 두 개와 버튼만 남겨서 화면 안에 다 들어오게 */
+.kbd #log {
+  max-height: calc(var(--vh) - 16px);
+  overflow-y: auto;
+}
+.kbd #log :is(.hdr, .nte) {
+  display: none;
+}
+/* 첫 화면에서는 정령 패널이 비켜 주고, 닫으면 다시 올라옴 */
+.first.sheet #me {
+  transform: translateY(calc(100% + 30px));
+  visibility: hidden;
+  transition:
+    transform 0.34s cubic-bezier(0.2, 0.9, 0.25, 1),
+    visibility 0s 0.34s;
+}
+#log .nte b {
+  font-weight: 700;
+}
+.logA {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  color: #ffffffb8;
+  font: 560 13.5px/1 var(--ft);
+  letter-spacing: -0.015em;
+  cursor: pointer;
+}
+.logA u {
+  color: #fff;
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+#meLog {
+  display: none;
+}
+.first #meLog {
+  display: flex;
+  margin-bottom: -8px;
+}
+/* 로그인돼 있거나 서버가 없으면 입구를 감춤 */
+body:is(.mine, .nonet) :is(.logR, .logA:not(#gLog)),
+.nonet #gLog {
+  display: none !important;
+}

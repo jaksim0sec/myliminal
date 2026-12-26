@@ -82,6 +82,7 @@
   "ui/first.js",
   "ui/visit.js",
   "ui/profile.js",
+  "ui/login.js",
   "ui/song-info.js",
   "ui/coach.js",
   "app/persist.js",

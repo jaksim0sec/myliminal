@@ -52,6 +52,7 @@ function visApply() {
   st.setProperty('--kb', Math.max(0, innerHeight - h - t) + 'px');
   st.setProperty('--vh', h + 'px');
   st.setProperty('--vt', t + 'px');
+  document.body.classList.toggle('kbd', Vis.kb);
   if (Sheets.id === 'pen') penSize();
 }
 visApply();

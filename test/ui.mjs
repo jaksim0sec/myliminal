@@ -105,6 +105,14 @@ try {
     A = await device('주인', '/');
     await A.wait(3000);
     assert.equal(await A.run('First.on'), true);
+    await A.shot('0-first');
+    await A.tap('#meLog', 1200); // 이미 공간이 있는 사람은 첫 화면에서 바로 로그인
+    assert.equal(await A.run('Sheets.id'), 'log');
+    assert.equal(await A.run('getComputedStyle(me).visibility'), 'hidden'); // 정령 패널과 겹치지 않음
+    assert.ok(await A.run('logG.getBoundingClientRect().right<=log.getBoundingClientRect().right-8'));
+    await A.shot('0-login');
+    await A.run('closeSheet()');
+    await A.wait(900);
     await A.tap('#meGo', 2500);
     assert.equal(await A.run('First.on'), false);
   });
@@ -323,10 +331,6 @@ try {
     await G.p.fill('#pfA', 'no-such-place');
     await G.tap('#pfGoB', 1500);
     assert.match(await G.run('pfE.textContent'), /없는 공간/);
-    await G.p.fill('#pfA', name);
-    await G.p.fill('#pfK', 'AAAA-AAAA-AAAA');
-    await G.tap('#pfGoB', 1500);
-    assert.match(await G.run('pfE.textContent'), /맞지 않아요/);
     await G.shot('2-go');
     await G.run('closeSheet()');
     await G.wait(1800);
@@ -385,8 +389,12 @@ try {
     await G.tap('#penTabs [data-t=stamp]', 900);
     await G.tap('#penS .mchip:nth-child(3)', 900);
     await G.shot('3-letter');
-    await G.tap('#penGo', 300);
+    await G.run('window.__t0=performance.now()');
+    await G.tap('#penGo', 0);
     await G.until('okEl.classList.contains("on")', 25000);
+    const took = await G.run('performance.now()-__t0');
+    console.log('  보내기 연출 ' + Math.round(took) + 'ms');
+    assert.ok(took < 4000, took);
     await G.shot('4-sent');
     await G.until('!okEl.classList.contains("on")');
   });
@@ -490,19 +498,46 @@ try {
     await G.until('window.old===undefined');
     await G.ready();
   });
-  await step('손님 기기에서 열쇠로 들어오기', async () => {
+  await step('로그인: 설정에서 주소와 열쇠로 들어오고, 나갔다가 다시 들어옴', async () => {
     await G.wait(3000);
     await G.until('!Visit.on');
-    await G.tap('#gstL', 1800);
-    await G.p.fill('#kIn', 'AAAA-AAAA-AAAA');
-    await G.tap('#kGo', 1500);
-    assert.notEqual(await G.run('document.getElementById("kErr").textContent'), '');
-    await G.p.fill('#kIn', key.toLowerCase());
-    await G.tap('#kGo', 4000);
+    await G.tap('#gstR', 1800);
+    await G.tap('#pfLog', 1200);
+    assert.equal(await G.run('Sheets.id'), 'log');
+    const go = async (n, k, ms = 1500) => {
+      await G.p.fill('#logN', n);
+      await G.p.fill('#logK', k);
+      await G.tap('#logG', ms);
+      return G.run('typeof logE==="undefined"?"":logE.textContent').catch(() => '');
+    };
+    assert.match(await go('no-such-place', key), /없는 주소/);
+    assert.match(await go(name, 'AAAA-AAAA-AAAA'), /맞지 않아요/);
+    await G.shot('7-login');
+    await go(`https://myliminal.vercel.app/${name}?x=1`, key.toLowerCase(), 4000); // 링크를 통째로 붙여 넣어도 됨
+    const mine = async () => {
+      await G.ready();
+      await G.until('!coverOn()&&!WORLD.guest');
+      assert.deepEqual(await G.run('[!!WORLD.guest,Home.name,First.on]'), [false, name, false]);
+      assert.equal((await G.run('JSON.stringify(localStorage)')).includes(key.slice(0, 4)), false);
+    };
+    await mine();
+    // 로그아웃 → 첫 화면에도 로그인이 보이고, 쓰던 주소가 채워져 있음
+    await G.run('openHome()');
+    await G.wait(1000);
+    assert.equal(await G.run('getComputedStyle(pfLog).display!=="none"&&pfLog.offsetHeight>0'), false);
+    await G.run('hOut.click();hOut.click()');
+    await G.p.waitForURL(S.url + '/');
     await G.ready();
+    await G.until('!coverOn()');
+    await G.run('openHome()');
+    await G.wait(1200);
+    await G.shot('7-out');
+    await G.tap('#pfLog', 1200);
+    assert.equal(await G.run('logN.value'), name);
+    await go(name, key, 4000);
+    await G.p.waitForURL('**/' + name);
+    await mine();
     await G.wait(3000);
-    assert.deepEqual(await G.run('[!!WORLD.guest,Home.name,First.on]'), [false, name, false]);
-    assert.equal((await G.run('JSON.stringify(localStorage)')).includes(key.slice(0, 4)), false);
   });
   await step('꾸미기: 빈 곳을 끌면 시점만 돌고 자리는 그대로', async () => {
     await G.run('setEdit(true)');

@@ -90,7 +90,7 @@ function netWorldReady() {
     const t = setInterval(() => {
       if (coverOn()) return;
       clearInterval(t);
-      guestSheet();
+      logOpen(Net.name);
     }, 200);
   }
 }

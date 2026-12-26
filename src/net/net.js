@@ -200,6 +200,7 @@ function homeAgain() {
   Home.key = '';
   homeWrite();
   homesDrop(Home.name);
+  jset(LAST_KEY, Home.name);
   WORLD.gone = true;
   location.replace(location.pathname + '#key');
   location.reload();

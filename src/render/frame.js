@@ -335,6 +335,7 @@ function frame(ms) {
       if (r.width < 2 || r.height < 2 || r.top > innerHeight || r.bottom < 0) continue;
       if (
         ((panelOpen || Cam.on || Sheets.id) && el.closest('#topbar')) ||
+        (Fly.hold && el.id === 'pen') || // 편지를 접는 동안 멈춰 둘 장면에 걷히는 중인 창이 찍히지 않게
         ((el.id === 'bubBox' || el.id === 'ltbBox') && +getComputedStyle(el.parentNode).opacity < 0.3)
       )
         continue;

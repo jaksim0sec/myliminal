@@ -6,6 +6,7 @@ let mkNext = null,
 function makeOpen(next) {
   mEl('Ok').textContent = '저장했어요';
   mkNext = next || null;
+  logSee();
   mk.classList.remove('k');
   mEl('Host').textContent = homeURL(true).replace(/[^/]*$/, '');
   mEl('Nick').value = Home.title;
@@ -116,39 +117,3 @@ mEl('Kc').onclick = () => copyText(Home.key, '열쇠를 복사했어요');
 mEl('Ks').onclick = () => keyImage().toBlob(b => saveBlob(b, '열쇠.png'));
 mEl('Ok').onclick = makeEnd;
 gripClose(document.querySelector('#make .grip'), mk, () => closeSheet());
-// 다른 기기에서 열쇠로 들어오기
-document.getElementById('kGo').onclick = async () => {
-  const i = document.getElementById('kIn'),
-    k = cleanKey(i.value),
-    er = document.getElementById('kErr');
-  if (k.length !== 14) {
-    er.textContent = '열쇠는 열두 글자예요';
-    return;
-  }
-  er.textContent = '';
-  if (!Net.on) {
-    er.textContent = k === Home.key ? '' : '열쇠가 맞지 않아요';
-    if (k === Home.key) {
-      closeSheet();
-      guestView(false);
-    }
-    return;
-  }
-  try {
-    const r = await api('POST', wpath() + '/auth', {}, k);
-    if (r.ok) {
-      homeEnter(Net.name, r.j.session ? '' : k, (Net.world && Net.world.title) || '');
-      location.reload();
-      return;
-    }
-    er.textContent = r.code === 429 ? '너무 많이 틀렸어요. 조금 뒤에 다시 해 주세요' : '열쇠가 맞지 않아요';
-  } catch (_) {
-    er.textContent = '인터넷 연결을 확인해 주세요';
-  }
-};
-document.getElementById('kIn').addEventListener('input', e => {
-  if (!e.isComposing) {
-    const v0 = cleanKey(e.target.value).slice(0, 14);
-    if (v0 !== e.target.value) e.target.value = v0;
-  }
-});

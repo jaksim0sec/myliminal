@@ -83,7 +83,7 @@ let outT = -1e9;
 hEl('Out').onclick = async () => {
   if (performance.now() - outT > 6000) {
     outT = performance.now();
-    toast('열쇠가 없으면 다시 들어올 수 없어요. 한 번 더 누르면 나가요');
+    toast('다시 들어오려면 주소와 열쇠가 필요해요. 한 번 더 누르면 나가요', () => keyOpen(openHome), '열쇠 받기');
     return;
   }
   if (Net.dirty > 0) await netPush();
@@ -93,6 +93,7 @@ hEl('Out').onclick = async () => {
   WORLD.gone = true;
   Net.dirty = 0;
   homesDrop(n);
+  jset(LAST_KEY, n);
   for (const k of [HOME_KEY, MAIL_KEY, WORLD.saveKey, SPOT_KEY])
     try {
       localStorage.removeItem(k);

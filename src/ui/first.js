@@ -21,6 +21,7 @@ function firstRun() {
   } catch (_) {}
   if (had) return;
   First.on = true;
+  logSee();
   document.body.classList.add('first');
   Me.tab = 'head';
   setPanel(true);
@@ -38,8 +39,7 @@ function guestSheet() {
   const w = Net.world || {};
   document.getElementById('gT').textContent = spaceName();
   document.getElementById('gD').textContent = (WORLD.preview ? Home.desc : w.desc) || '';
-  document.getElementById('kErr').textContent = '';
-  document.getElementById('kIn').value = '';
+  logSee();
   document.getElementById('gRep').style.display = Net.on && !WORLD.preview ? '' : 'none';
   openSheet('keyIn');
 }

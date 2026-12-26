@@ -220,6 +220,13 @@
           {{icon caret-right}}
         </div>
       </div>
+      <div class="gp logR">
+        <div class="rw" id="pfLog" role="button">
+          <i class="ri">{{icon key}}</i>
+          <div>로그인<small>이미 만든 공간이 있으면 여기로 들어가요</small></div>
+          {{icon caret-right}}
+        </div>
+      </div>
       <div class="gp ow">
         <div class="rw">
           <i class="ri">{{icon text-align-left}}</i
@@ -239,16 +246,13 @@
       <div class="gp">
         <div class="rw" id="pfMove" role="button">
           <i class="ri">{{icon door-open}}</i>
-          <div>다른 공간으로 가기</div>
+          <div>다른 공간 구경 가기</div>
           {{icon caret-right}}
         </div>
         <div id="pfGo">
           <div id="pfL"></div>
           <div class="fld">
             <input type="text" id="pfA" placeholder="주소 /name" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" enterkeyhint="go" aria-label="공간 주소" />
-          </div>
-          <div class="fld">
-            <input type="text" id="pfK" maxlength="16" placeholder="열쇠 (내 공간일 때만)" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" aria-label="열쇠" />
           </div>
           <div id="pfE"></div>
           <div class="bt w" id="pfGoB" role="button">가기</div>
@@ -340,6 +344,7 @@
       <div class="agr" role="checkbox" aria-checked="false"><i>{{icon check}}</i><span>만 14세 이상이고 개인정보 처리에 동의해요</span><a href="/privacy" target="_blank" rel="noopener" aria-label="개인정보 처리방침 보기">보기</a></div>
       <div id="mErr"></div>
       <div class="bt w" id="mGo" role="button">만들기</div>
+      <div class="logA" role="button">이미 내 공간이 있어요 <u>로그인</u></div>
     </div>
     <div class="s2">
       <div class="hdr"><b id="mKh"></b></div>
@@ -383,6 +388,7 @@
       <div class="agr" role="checkbox" aria-checked="false"><i>{{icon check}}</i><span>만 14세 이상이고 개인정보 처리에 동의해요</span><a href="/privacy" target="_blank" rel="noopener" aria-label="개인정보 처리방침 보기">보기</a></div>
       <div id="shrE"></div>
       <div class="bt w" id="shrMk" role="button">이 주소로 공유하기</div>
+      <div class="logA" role="button">이미 내 공간이 있어요 <u>로그인</u></div>
     </div>
     <div id="shrT">
       <div data-k="kk" role="button"><i>{{icon brand-kakaotalk|chat-circle-dots}}</i>카카오톡</div>
@@ -419,22 +425,23 @@
     <div class="grip"><i></i></div>
     <div id="gT"></div>
     <div id="gD"></div>
-    <div class="lb">이 공간의 주인이면 열쇠를 넣어요</div>
-    <div class="fld">
-      <input
-        type="text"
-        id="kIn"
-        placeholder="XXXX-XXXX-XXXX"
-        autocomplete="off"
-        autocapitalize="characters"
-        spellcheck="false"
-        style="font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.06em"
-      />
-    </div>
-    <div id="kErr"></div>
-    <div class="bt w" id="kGo" role="button">들어가기</div>
+    <div class="logA" id="gLog" role="button">이 공간의 주인이에요 <u>로그인</u></div>
     <div id="gRep" role="button">{{icon flag}}<span>이 공간 신고하기</span></div>
   </div>
+  <form id="log" class="bs" data-glass="30" data-gx="1.8,-.36" autocomplete="on" novalidate>
+    <div class="grip"><i></i></div>
+    <div class="hdr"><b>내 공간으로 로그인</b></div>
+    <div class="fld">
+      <label for="logN">주소</label><input type="text" id="logN" name="username" maxlength="120" placeholder="name" autocomplete="username" autocapitalize="off" spellcheck="false" inputmode="url" enterkeyhint="next" />
+    </div>
+    <div class="fld">
+      <label for="logK">열쇠</label><input type="password" id="logK" name="password" maxlength="20" placeholder="XXXX-XXXX-XXXX" autocomplete="current-password" autocapitalize="characters" spellcheck="false" enterkeyhint="go" />
+      <div class="ib" id="logS" role="button" aria-label="열쇠 보기">{{icon eye}}</div>
+    </div>
+    <div id="logE" role="alert"></div>
+    <button class="bt w" id="logG" type="submit">로그인</button>
+    <p class="nte">열쇠는 공간을 만들 때 받은 열두 글자예요. 잃어버렸으면 로그인돼 있는 다른 기기의 <b>스페이스 설정 › 열쇠</b>에서 새로 받을 수 있어요.</p>
+  </form>
   <div id="pen" class="bs" data-glass="30" data-gx="1.8,-.36">
     <div class="grip"><i></i></div>
     <div id="penH">
@@ -594,6 +601,7 @@
       <div class="ib" id="meWipe" role="button" aria-label="얼굴 다 지우기">{{icon broom}}</div>
     </div>
     <div class="bt w" id="meGo" role="button">들어가기</div>
+    <div class="logA" id="meLog" role="button">이미 내 공간이 있어요 <u>로그인</u></div>
   </div>
   <div id="ask" class="bs" data-glass="30" data-gx="1.6,-.42">
     <b>공간을 초기화할까요?</b>
