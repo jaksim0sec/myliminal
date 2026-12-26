@@ -95,11 +95,6 @@ svg {
   width: 23px;
   height: 23px;
 }
-#tbMail i {
-  right: -2px;
-  top: -3px;
-  font-family: var(--ft);
-}
 #tbShare {
   display: flex;
   align-items: center;

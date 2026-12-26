@@ -135,6 +135,10 @@ void craft(float mt,inout vec3 a,inout vec3 N,inout float rough){
   a=mix(a,a*1.18+.055,wr*.55);a=mix(a,mix(vec3(dot(a,vec3(.33))),a,.35)*.62+.05,ch*wr*.55);
   N=normalize(N+(pe-.5)*.05*FD(150.));
   rough=.30+.20*m2*big+.10*pe+ch*.2;
+ }else if(mt>3.2&&mt<3.4){ // 눈: 때가 묻지 않고, 구석은 푸르고, 알갱이가 드문드문 반짝임
+  float gr=n3(q*120.);a*=.97+.05*big;
+  N=normalize(N+(vec3(gr,n3(q*120.+9.),n3(q*31.))-.5)*.10*FD(120.));rough=mix(.82,.22,step(.93,n3(q*420.+sd))*FD(300.));
+  a=mix(a,a*vec3(.84,.92,1.05),1.-ao);return;
  }else if(mt>2.5&&mt<3.5){ // 회벽·종이·흙·고무
   float m2=n3(q*13.+sd),gr=n3(q*95.),g2=n3(q*240.);
   a*=.90+.09*big+.08*m2+.07*(gr-.5)*FD(95.);a=mix(a,a*1.10+.02,wr*.5);
@@ -264,7 +268,7 @@ void main(){
    vec3 en=mix(gb,top,smoothstep(-1.,.25,N.y));
    float sd1=dot(normalize(N+vec3(0,1e-3,0)),normalize(vec3(sunL.x,.25,sunL.z)));
    en=en*(.80+.22*sd1)+litC*.13*max(sd1,0.)*(1.-.5*sh)+gb*.35*exp(-max(W.y-hero.y,0.)*2.2)*(1.-max(N.y,0.));
-   vec3 aoC=mix(vec3(ao),vec3(1.),a*(1.-ao)*.55);aoC*=mix(.86,1.,ao);
+   vec3 aoC=mix(vec3(ao),vec3(1.),a*(1.-ao)*.55);aoC*=mix(.86,1.,ao);if(mt>3.2&&mt<3.4)aoC=mix(aoC,vec3(1.),.38);
    vec3 dN=fwidth(N);rough=min(1.,sqrt(rough*rough+min(dot(dN,dN)*.5,.45))); // 가는 모서리의 반짝임이 지글거리지 않게
    float r2=rough*rough,nh=max(dot(N,H),0.),lh=max(dot(sunL,H),0.),dn=nh*nh*(r2*r2-1.)+1.0001;
    float sp=min(r2*r2/(dn*dn*max(.1,lh*lh)*(r2*4.+2.)),7.)*ndl;

@@ -1,0 +1,56 @@
+/* 새 편지: 프로필 아래 봉투 단추. 누르면 바로 읽음 */
+#tbMail {
+  position: fixed;
+  right: calc(12px + env(safe-area-inset-right));
+  top: calc(68px + env(safe-area-inset-top));
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 23px;
+  color: #fff;
+  z-index: 4;
+  cursor: pointer;
+}
+#tbMail.has {
+  display: flex;
+  animation: mailin 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+#tbMail svg {
+  width: 22px;
+  height: 22px;
+}
+#tbMail i {
+  position: absolute;
+  right: -3px;
+  top: -3px;
+  min-width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: #e5392c;
+  font: 720 12px/20px var(--ft);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+:is(.guest, .editing, .dressing, .shooting, .sheet, .songing, .asking) #tbMail {
+  display: none;
+}
+@keyframes mailin {
+  from {
+    scale: 0.4;
+    opacity: 0;
+  }
+}
+#hMail.new {
+  padding: 5px 9px;
+  border-radius: 11px;
+  background: #e5392c;
+  color: #fff;
+  opacity: 1;
+}
+#boxL .fpill {
+  margin: 14px auto 0;
+}

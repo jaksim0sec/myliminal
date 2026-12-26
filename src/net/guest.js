@@ -84,4 +84,13 @@ function netWorldReady() {
   if (w && w.title) document.title = w.title;
   guestUI();
   if (!WORLD.guest) mailBoot();
+  else if (location.hash === '#key') {
+    // 로그인이 풀려서 열쇠를 넣으러 옴
+    history.replaceState(null, '', location.pathname);
+    const t = setInterval(() => {
+      if (coverOn()) return;
+      clearInterval(t);
+      guestSheet();
+    }, 200);
+  }
 }

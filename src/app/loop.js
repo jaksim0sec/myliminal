@@ -49,7 +49,9 @@ let paceWas = 0;
 function animate(ms) {
   loop = requestAnimationFrame(animate);
   tickFrame(ms);
-  if (still()) {
+  // 편지를 쓰는 동안에는 뒤가 거의 안 보이므로 멈춰 둠: 글자가 밀리지 않고, 키보드가 화면 크기를 바꿔도 다시 그리지 않음
+  const hold = Sheets.id === 'pen' && penFull() && performance.now() - Sheets.at > 600;
+  if (still() || hold) {
     const d = Math.min(0.5, (ms - lastDraw) / 1000);
     if (d < 0.1) return;
     lastDraw = ms;

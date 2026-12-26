@@ -35,35 +35,6 @@
   pointer-events: none;
 }
 /* ===== 위쪽 단추 ===== */
-#tbMail {
-  display: none;
-}
-#tbMail.has {
-  display: flex;
-}
-.editing #tbMail,
-.guest #tbMail {
-  display: none;
-}
-#tbMail i {
-  position: absolute;
-  min-width: 19px;
-  height: 19px;
-  border-radius: 10px;
-  padding: 0 5px;
-  box-sizing: border-box;
-  background: var(--red);
-  color: #fff;
-  font:
-    700 11.5px/19px Pretendard,
-    system-ui,
-    -apple-system,
-    'Apple SD Gothic Neo',
-    'Noto Sans KR',
-    sans-serif;
-  text-align: center;
-  pointer-events: none;
-}
 .shooting #topbar,
 .sheet #topbar {
   opacity: 0;
@@ -202,7 +173,7 @@
 }
 /* 내 공간 */
 #home {
-  max-height: calc(100dvh - 40px);
+  max-height: calc(var(--vh, 100dvh) - 40px);
   display: flex;
   flex-direction: column;
 }

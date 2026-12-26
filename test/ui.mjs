@@ -367,6 +367,16 @@ try {
     assert.ok((await G.run('penT.value.length')) <= 160);
     await G.p.fill('#penT', '눈 밟는 소리 들으러 왔어요');
     await G.p.fill('#penF', '새벽손님');
+    // 키보드가 떠서 보이는 높이가 줄어도: 종이와 보내기 단추가 다 보이고, 뒤 풍경은 다시 그리지 않음
+    await G.run('penT.focus()');
+    await G.p.setViewportSize({ width: 390, height: 470 });
+    await G.wait(900);
+    const seen = await G.run(
+      '[penP,document.getElementById("penGo")].map(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth})',
+    );
+    assert.deepEqual(seen, [true, true]);
+    await G.shot('3-letter-keyboard');
+    await G.p.setViewportSize({ width: 390, height: 780 });
     await G.run('document.activeElement.blur()');
     await G.wait(900);
     await G.tap('#penS .pchip:nth-child(4)', 500);
@@ -399,6 +409,46 @@ try {
       [0, '눈 밟는 소리 들으러 왔어요', '새벽손님', 'night', 1, 'dusk'],
     );
     await A.run('closeSheet()');
+  });
+  await step('새 편지 배지: 누르면 바로 그 편지. 시트를 연 채로 와도 바뀌고, 로그인이 풀리면 풀렸다고 말함', async () => {
+    const mail = t =>
+      fetch(`${S.url}/api/w/${name}/letters`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text: t, from: '여우', paper: 'sky' }),
+      }).then(r => assert.equal(r.status, 200));
+    // 설정을 연 채로 편지가 옴
+    await A.run('openHome()');
+    await A.wait(900);
+    await mail('두 번째 편지');
+    await A.run('mailPull()');
+    await A.until('hMail.textContent==="새 편지 1"');
+    await A.run('closeSheet()');
+    await A.wait(900);
+    await A.shot('6-mail-badge');
+    await A.tap('#tbMail', 1500);
+    assert.deepEqual(await A.run('[Sheets.id,Mail.list[Mail.view].text,unread()]'), ['box', '두 번째 편지', 0]);
+    // 읽는 동안 새 편지가 앞에 끼어들어도 읽던 편지 그대로
+    await mail('세 번째 편지');
+    await A.run('mailPull()');
+    await A.until('Mail.list.length===3');
+    assert.equal(await A.run('Mail.list[Mail.view].text'), '두 번째 편지');
+    await A.run('boxBack.click()');
+    await A.wait(500);
+    assert.match(await A.run('boxL.textContent'), /여우/);
+    await A.run('closeSheet()');
+    // 로그인이 풀림
+    const ctx = A.p.context(),
+      keep = await ctx.cookies();
+    await ctx.clearCookies();
+    await A.run('Mail.list=[];Mail.at=-1e9;mailApply();boxOpen()');
+    await A.until('/로그인이 풀려서/.test(boxL.textContent)');
+    await A.shot('6-mail-lost');
+    await ctx.addCookies(keep);
+    await A.run('mailPull()');
+    await A.until('Mail.list.length===3');
+    await A.run('boxRead(Mail.list.findIndex(l=>!l.read));closeSheet()');
+    await A.wait(1500);
   });
   await step('주인이 다시 열면 그동안 일을 한 줄로', async () => {
     await A.p.reload();

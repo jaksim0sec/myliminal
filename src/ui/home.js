@@ -32,7 +32,7 @@ function homeUI() {
   hEl('KrowT').textContent = Home.key ? '지금 저장해 두세요. 나중에는 볼 수 없어요' : '잃어버렸으면 새로 받아요';
   hEl('Seen').style.display = Net.on && h ? '' : 'none';
   hEl('SeenN').textContent = (Net.visits || 0).toLocaleString() + '명';
-  hEl('Mail').textContent = Mail.list.length ? (unread() ? '새 편지 ' + unread() : Mail.list.length + '통') : '없음';
+  mailRow();
   hEl('Idx').classList.toggle('on', Home.index);
   hEl('Bell').classList.toggle('on', Home.bell);
   WORLD.guest || avaUI();

@@ -300,9 +300,6 @@
 #box {
   overflow: visible;
 }
-#penP {
-  margin: 0 0 4px;
-}
 #penTabs {
   display: flex;
   gap: 2px;
@@ -491,17 +488,6 @@
   width: 42px;
   height: 47px;
   --hole: 3.5px;
-}
-#penGo {
-  margin-top: 6px;
-  color: #171c21;
-}
-/* 글을 쓰는 동안에는 종이만: 키보드 위에 다 들어오게 */
-#pen:has(textarea:focus, input:focus) #penD {
-  display: none;
-}
-#pen:has(textarea:focus, input:focus) #penGo {
-  height: 44px;
 }
 @media (max-height: 700px) {
   #pen .pap {
@@ -1019,30 +1005,11 @@
 
 /* ---------- 폰을 눕혔을 때: 종이 옆에 도구 ---------- */
 @media (max-height: 480px) and (min-width: 560px) {
-  #pen,
   #box.reading {
     --pw: min(320px, calc((100dvh - 66px) / 0.9));
     width: calc(var(--pw) + 340px);
     max-width: calc(100vw - 24px);
     box-sizing: border-box;
-  }
-  #pen {
-    display: grid;
-    grid-template: auto 1fr auto / var(--pw) minmax(0, 1fr);
-    column-gap: 14px;
-  }
-  #pen .grip {
-    grid-column: 1/3;
-  }
-  #penP {
-    grid-row: 2/4;
-  }
-  #penD {
-    align-self: center;
-    min-width: 0;
-  }
-  #penGo {
-    grid-area: 3/2;
   }
   #box.reading {
     width: calc(var(--pw) + 100px);

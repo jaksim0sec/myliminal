@@ -461,106 +461,147 @@ const classPanes = () => {
 // ---------- 겨울: 눈사람. 만든 때부터 사흘에 걸쳐 녹음 ----------
 const MELT_MS = 3 * 864e5,
   meltOf = m => clamp(Math.floor(((Date.now() - (m.at || Date.now())) / MELT_MS) * 8), 0, 8);
-// 손으로 굴려 뭉친 눈덩이: 울퉁불퉁하고 바닥에 닿은 쪽은 눌림
-function snowball(x, y, z, rx, ry, rz, sd, rough, n = 40) {
+// ---------- 눈사람 ----------
+//   머리가 몸만큼 크고, 눈은 낮고 넓게, 코는 짧고 뭉툭하게. 눈은 때 묻지 않게 따로 칠함(MATR 3.3)
+const SNOW = 0xf6f9fd,
+  SNOW_C = [
+    [0xd8453a, 0xfff3e2],
+    [0x4f83bd, 0xfdf6e8],
+    [0x4d8f68, 0xffe9c9],
+    [0xe9b44c, 0xfffaf0],
+  ];
+// 뭉친 눈덩이 겉의 한 점. d는 가운데에서 본 방향. 바닥에 닿는 쪽은 눌림
+function snowPt(o, r, d, sd, rough, up = 0) {
+  const w = (noise(d[0] * 1.5 + sd, d[1] * 1.5 + d[2] * 1.2 + 9) - 0.5) * 0.1 + (noise(d[0] * 4.4 + d[1] * 3 + sd, d[2] * 4.4 + 3) - 0.5) * 0.028,
+    k = 1 + w * rough;
+  return [o[0] + (r[0] * k + up) * d[0], o[1] + (r[1] * k + up) * Math.max(d[1], -0.84), o[2] + (r[2] * k + up) * d[2]];
+}
+function snowball(o, r, sd, rough, n = 44) {
+  MATR = 3.3;
   surface(
     (a, b) => {
-      const th = PI * b,
-        d = [sin(a) * sin(th), -cos(th), cos(a) * sin(th)],
-        w = (noise(d[0] * 1.7 + sd, d[1] * 1.7 + d[2] * 1.3 + 9) - 0.5) * 0.17 + (noise(d[0] * 5 + d[1] * 3 + sd, d[2] * 5 + 3) - 0.5) * 0.07 + (noise(d[0] * 13 + d[2] * 7, d[1] * 13 + sd) - 0.5) * 0.025,
-        k = 1 + w * rough;
-      return [x + rx * k * d[0], y + ry * k * Math.max(d[1], -0.86), z + rz * k * d[2]];
+      const t = PI * b;
+      return snowPt(o, r, [sin(a) * sin(t), -cos(t), cos(a) * sin(t)], sd, rough);
     },
     n,
     Math.round(n * 0.62),
-    0xf3f7fb,
+    SNOW,
   );
 }
 function buildSnowman(m) {
   const k = 1 - meltOf(m) / 8;
   withKit(() => {
-    const sq = 0.55 + 0.45 * k,
-      sc = [0xd23b2e, 0x3d6fa8, 0x3f7d58, 0xe0b04a][m.c] || 0xd23b2e,
-      sc2 = mixHex(sc, 0xfff6e6, 0.72),
-      tw = 0x5a4234,
-      stone = (x, y, z, r, i) => {
-        MATR = 8;
-        surface((a, b) => { const th = PI * b, w = 1 + 0.35 * (hashI(Math.round(a * 1.3) + i, Math.round(b * 4)) - 0.5); return [x + r * w * sin(a) * sin(th), y - r * 0.9 * w * cos(th), z + r * 0.62 * w * cos(a) * sin(th)]; }, 9, 6, 0x24222a);
-      };
-    // 녹은 자리
+    const [c1, c2] = SNOW_C[m.c] || SNOW_C[0],
+      cd = mixHex(c1, 0x000000, 0.12),
+      ink = 0x1d1a22,
+      tw = 0x6b4c39,
+      up = k > 0.3,
+      sq = 0.6 + 0.4 * k,
+      rb = [0.255 * (1.12 - 0.12 * k), 0.215 * sq * (0.3 + 0.7 * k), 0.245 * (1.12 - 0.12 * k)],
+      rh = [0.236 * (0.35 + 0.65 * k), 0.205 * (0.35 + 0.65 * k), 0.222 * (0.35 + 0.65 * k)],
+      B1 = [0, rb[1] * 0.83, 0],
+      tl = 0.012 + (1 - k) * 0.06, // 녹을수록 머리가 기움
+      H1 = [tl, B1[1] + rb[1] * 0.7 + rh[1] * 0.74, 0.006];
     if (k < 1) {
       MATR = 4;
-      lathe(0, 0, 0, [[0.42 * (1.15 - k * 0.5), 0.002], [0.3 * (1.15 - k * 0.5), 0.02], [0.002, 0.026]], 0xcfe2ee, 34);
+      lathe(0, 0, 0, [[0.42 * (1.15 - k * 0.5), 0.002], [0.3 * (1.15 - k * 0.5), 0.018], [0.002, 0.024]], 0xcfe2ee, 34);
     }
-    const r1 = 0.27 * (0.35 + 0.65 * k),
-      r2 = 0.19 * k,
-      y1 = r1 * 0.84 * sq,
-      y2 = y1 + (r1 * 0.72 + r2 * 0.8) * sq,
-      tl = (1 - k) * 0.07;
-    // 둘레에 굴리다 떨어진 눈 부스러기
-    MATR = 3;
+    if (k > 0.02) snowball(B1, rb, 2, 0.8 + (1 - k));
+    // 굴리다 남은 작은 눈덩이
     if (k > 0.5)
-      for (let i = 0; i < 9; i++) {
-        const a = hashI(i, 51) * T,
-          q = r1 * (1.05 + 0.5 * hashI(i, 52)),
-          s = 0.014 + 0.026 * hashI(i, 53);
-        snowball(sin(a) * q, s * 0.5, cos(a) * q, s, s * 0.8, s, i * 3, 1.5, 12);
-      }
-    if (k > 0.02) snowball(0, y1, 0, r1 * (1.27 - 0.25 * k), r1 * sq * 1.02, r1 * (1.25 - 0.25 * k), 2, 0.7 + (1 - k) * 0.9);
-    if (k > 0.3) {
-      snowball(tl, y2, 0, r2 * 1.02, r2 * 0.97, r2, 11, 0.62 + (1 - k) * 0.9);
-      for (const s of [-1, 1]) stone(tl + s * r2 * 0.36, y2 + r2 * 0.24, r2 * 0.91, 0.019, s * 5);
-      // 조약돌을 이은 입
-      for (let i = 0; i < 5; i++) {
-        const a = (i - 2) * 0.24;
-        stone(tl + sin(a) * r2 * 0.62, y2 - r2 * (0.42 - 0.13 * Math.pow(abs(i - 2) / 2, 1.6)), r2 * (0.86 + 0.02 * abs(i - 2)) * cos(a * 0.8), 0.0125, i * 7);
-      }
-      for (let i = 0; i < 3; i++) stone(0.004 * (i % 2 ? 1 : -1), y1 + r1 * (0.05 + i * 0.3) * sq, r1 * (1.0 - i * i * 0.055), 0.0155, i * 11);
-      // 당근: 마디가 있고 살짝 휨
-      MATR = 3;
-      sweep(Array.from({ length: 15 }, (_, i) => [tl + 0.012 * (i / 14) ** 2, y2 - r2 * 0.02 - 0.02 * (i / 14) ** 2, r2 * 0.88 + (i / 14) * 0.15]), t => 0.024 * Math.pow(1 - t, 0.75) * (1 + 0.07 * sin(t * 46)) + 0.0012, 0xdf7426, 12);
-      // 목도리: 골이 진 뜨개
+      for (const [x, z, r] of [[-0.29, 0.17, 0.045], [-0.235, 0.235, 0.026], [0.31, 0.12, 0.031]]) snowball([x, r * 0.8, z], [r, r * 0.92, r], x * 40, 1, 16);
+    // 벙어리장갑: 도톰한 손, 엄지, 골이 진 손목
+    const mitten = (p, d, s) => {
+      const t = norm3(cross3(d, [0, 0, 1])),
+        z = cross3(t, d),
+        at = (x, y, w) => v3add(v3add(v3add(p, d, y), t, x), z, w);
       MATR = 13;
-      const knit = (a, u0) => {
-        const rib = 1 + 0.13 * Math.pow(abs(sin(a * 21)), 0.7),
-          c0 = r2 * 0.86 + 0.036 * rib * cos(u0 * T);
-        return [tl + sin(a) * c0, y2 - r2 * 0.8 + 0.04 * rib * sin(u0 * T) + 0.012 * sin(a * 2 + 1), cos(a) * c0];
-      };
-      surface(knit, 126, 9, sc);
-      for (const [ox, len, lean, z0] of [
-        [0.5, 0.2, 0.05, 0],
-        [0.36, 0.15, -0.03, 0.012],
-      ]) {
-        const px = tl + r2 * ox,
-          pz = r2 * 0.86 + 0.03 + z0;
-        for (let j = 0; j < 6; j++) {
-          const t0 = j / 6;
-          slab((a, b) => { const t = t0 + ((1 - b) / 2) / 6; return [px + a * 0.034 + lean * t, y2 - r2 * 0.84 - t * len, pz + 0.03 * sin(t * 2.4) + 0.0035 * abs(sin(a * 7.8))]; }, 20, 2, 0.009, j === 4 || j === 2 ? sc2 : sc);
-        }
-        for (let i = 0; i < 8; i++) {
-          const x = px + (i / 7 - 0.5) * 0.062 + lean;
-          sweep([[x, y2 - r2 * 0.84 - len, pz + 0.022], [x + 0.004 * (hashI(i, 5) - 0.5), y2 - r2 * 0.84 - len - 0.026 - 0.008 * hashI(i, 6), pz + 0.026]], 0.0028, i % 3 ? sc : sc2, 5);
+      surface((a, b) => { const q = PI * b, r = 0.036 * Math.pow(sin(q), 0.72) * (1 + 0.1 * cos(q)); return at(sin(a) * r, 0.05 - cos(q) * 0.043, cos(a) * r * 0.8); }, 22, 12, c1);
+      surface((a, b) => { const q = PI * b, r = 0.0165 * sin(q); return at(-s * (0.034 + 0.008 * -cos(q)) + sin(a) * r, 0.042 - cos(q) * 0.021, cos(a) * r); }, 14, 8, c1);
+      surface((a, b) => { const q = b * T, r = 0.024 + (0.0085 + 0.0016 * sin(a * 14)) * cos(q); return at(sin(a) * r, 0.004 + 0.0125 * sin(q), cos(a) * r); }, 56, 8, c2);
+    };
+    if (up) {
+      // 짧은 팔: 한 손은 흔들고 한 손은 벌림
+      for (const s of [-1, 1]) {
+        const a = [s * rb[0] * 0.86, B1[1] + rb[1] * 0.4, 0.045],
+          b = s > 0 ? [s * (rb[0] + 0.085), B1[1] + rb[1] * 0.4 + 0.1 * k, 0.075] : [s * (rb[0] + 0.095), B1[1] + rb[1] * 0.4 + 0.012 - 0.05 * (1 - k), 0.095];
+        MATR = 9;
+        sweep([a, v3add(v3add(a, sub3(b, a), 0.5), [0, 1, 0], -0.01), b], t => 0.0125 - 0.003 * t, tw, 9);
+        mitten(b, norm3(sub3(b, v3add(a, [0, 1, 0], -0.02))), s);
+      }
+      for (let i = 0; i < 2; i++) {
+        const d = norm3([0.02 * (i ? -1 : 1), 0.12 + i * 0.44, 1]);
+        MATR = 4;
+        const p = snowPt(B1, rb, d, 2, 0.8, 0.002);
+        lathe2(p, d, [[0.0175, -0.008], [0.0175, 0.002], [0.0135, 0.0065], [0.009, 0.0045], [0.002, 0.004]], cd, 18);
+      }
+      snowball(H1, rh, 11, 0.55 + (1 - k), 48);
+      // 얼굴. 머리 겉면을 따라 붙임. x 옆, y 위아래 (라디안쯤)
+      const dir = (x, y) => norm3([sin(x) * cos(y), sin(y), cos(x) * cos(y)]),
+        skin = (x, y, u0 = 0) => snowPt(H1, rh, dir(x, y), 11, 0.55 + (1 - k), u0),
+        patch = (x, y, w, h, u0, col, mt, n = 24) => {
+          MATR = mt;
+          surface((a, b) => skin(x + sin(a) * w * b, y + cos(a) * h * b, u0 * (1 - Math.pow(b, 3)) + 0.0012), n, 6, col);
+        };
+      const f = m.f | 0;
+      for (const s of [-1, 1]) {
+        // 볼: 가운데만 발그레하고 가장자리는 눈 색으로 스밈
+        patch(s * 0.72, -0.24, 0.2, 0.14, 0.001, b => mix3(rgb(0xf79aa0), rgb(SNOW), smooth(0.1, 1, b)), 3.3, 28);
+        const ex = s * 0.44,
+          ey = -0.03;
+        if (f === 0) {
+          // 크고 반짝이는 눈
+          patch(ex, ey, 0.115, 0.158, 0.014, ink, 4, 26);
+          MATR = 6;
+          for (const [dx, dy, r] of [[-0.036, 0.062, 0.0088], [0.034, -0.05, 0.0046]]) {
+            const d = dir(ex + dx, ey + dy);
+            lathe2(skin(ex + dx, ey + dy, 0.0135), d, [[r, 0], [r * 0.8, 0.0016], [0.0004, 0.0022]], 0xffffff, 12);
+          }
+        } else {
+          // 1 웃는 눈 ^ ^ · 2 졸린 눈
+          MATR = 4;
+          sweep(Array.from({ length: 13 }, (_, i) => { const t = (i / 12) * 2 - 1; return skin(ex + t * 0.125, ey + (f === 1 ? 0.085 * (1 - t * t) - 0.03 : -0.06 * (1 - t * t) + 0.01), 0.003); }), t => 0.0078 * Math.pow(sin(PI * clamp(t, 0.06, 0.94)), 0.4), ink, 8);
         }
       }
-    }
-    // 나뭇가지 팔은 녹으면 바닥으로 떨어짐
-    MATR = 9;
-    for (const s of [-1, 1]) {
-      const up = k > 0.3,
-        a = up ? [s * r1 * 0.8, y1 + r1 * 0.35 * sq, 0] : [s * 0.12, 0.03, 0.16],
-        b = up ? [s * (r1 + 0.25), y1 + r1 * 0.35 + 0.17 * k - 0.05, 0.03] : [s * 0.42, 0.035, 0.24],
-        at = (t, o = 0) => v3add(v3add(a, sub3(b, a), t), [0, 1, 0], up ? 0.03 * sin(t * PI) + o : 0);
-      sweep([0, 0.3, 0.52, 0.78, 1].map((t, i) => v3add(at(t), [0, 0, 1], (i % 2 ? 1 : -1) * 0.007)), t => 0.0115 - 0.007 * t + 0.0018 * abs(sin(t * 9)), tw, 8);
-      for (const [t, dx, dy, dz] of [
-        [0.62, 0.05, 0.085, 0.03],
-        [0.8, 0.07, -0.02, -0.03],
-        [0.42, 0.02, 0.04, -0.02],
-      ])
-        sweep([at(t), v3add(at(t), [s * dx * 0.5, up ? dy * 0.62 : 0.006, dz * 0.5]), v3add(at(t), [s * dx, up ? dy : 0.008, dz])], q => 0.0058 - 0.0038 * q, tw, 6);
-    }
-    if (k <= 0.3) {
+      // 짧고 뭉툭한 당근 코
       MATR = 3;
-      sweep([[0.05, 0.04, 0.2], [0.09, 0.037, 0.245], [0.13, 0.03, 0.3]], t => 0.022 * Math.pow(1 - t, 0.7) + 0.001, 0xdf7426, 10);
+      const nd = norm3([0, -0.1, 1]),
+        np = skin(0, -0.17, -0.006);
+      sweep(Array.from({ length: 12 }, (_, i) => v3add(v3add(np, nd, (i / 11) * 0.066), [0, 1, 0], 0.006 * (i / 11) ** 2)), t => (0.0235 - 0.0125 * t) * (1 + 0.035 * sin(t * 24)), 0xff9d4a, 16);
+      // 코 밑에 작은 입
+      MATR = 4;
+      sweep(Array.from({ length: 11 }, (_, i) => { const t = (i / 10) * 2 - 1; return skin(t * 0.13, -0.4 + 0.055 * t * t, 0.0015); }), t => 0.0052 * Math.pow(sin(PI * clamp(t, 0.06, 0.94)), 0.4), ink, 8);
+      // 도톰한 목도리와 술 달린 끝자락
+      MATR = 13;
+      const ny = B1[1] + rb[1] * 0.74,
+        nr = rh[0] * 0.76;
+      surface((a, b) => { const q = b * T, r = 1 + 0.1 * Math.pow(abs(sin(a * 17 + q * 0.5)), 0.7), c0 = nr + 0.045 * r * cos(q); return [tl * 0.5 + sin(a) * c0, ny + 0.036 * r * sin(q) + 0.007 * sin(a * 2 + 1), cos(a) * c0 * 0.97]; }, 136, 10, c1);
+      const px = nr * 0.62,
+        pz = nr * 0.86;
+      for (let j = 0; j < 5; j++)
+        slab((a, b) => { const t = (j + (1 - b) / 2) / 5; return [px + a * 0.04 + 0.03 * t, ny - 0.012 - t * 0.135, pz + 0.036 + 0.03 * sin(t * 2.2) + 0.004 * abs(sin(a * 7.8))]; }, 20, 2, 0.013, j === 3 ? c2 : c1);
+      for (let i = 0; i < 7; i++) {
+        const x = px + 0.03 + (i / 6 - 0.5) * 0.07;
+        sweep([[x, ny - 0.145, pz + 0.058], [x + 0.003 * (i % 2), ny - 0.172, pz + 0.062]], 0.0044, i % 2 ? c2 : c1, 6);
+      }
+    }
+    // 방울 달린 털모자. 머리에 비스듬히 얹혔다가, 다 녹으면 물웅덩이에 남음
+    const an = up ? -0.2 : 0.35,
+      ca = cos(an),
+      sa = sin(an),
+      ho = up ? [H1[0] + 0.035, H1[1] + rh[1] * 0.42, -0.014] : [-0.08, 0.02, 0.03],
+      R1 = up ? rh[0] * 0.94 : 0.16,
+      hh = R1 * 0.86,
+      hp = (x, y, z) => [ho[0] + x * ca - y * sa, ho[1] + x * sa + y * ca, ho[2] + z];
+    MATR = 13;
+    surface((a, b) => { const q = (b * PI) / 2, r = R1 * Math.pow(cos(q), 0.72) * (1 + 0.02 * sin(a * 28) * cos(q)); return hp(sin(a) * r, 0.02 + hh * sin(q), cos(a) * r); }, 168, 16, c1);
+    surface((a, b) => { const q = b * T, r = R1 * 1.015 + (0.021 + 0.0036 * sin(a * 28)) * cos(q); return hp(sin(a) * r, 0.018 + 0.036 * sin(q), cos(a) * r); }, 168, 10, c2);
+    // 털실 방울
+    surface((a, b) => { const t = PI * b, d = [sin(a) * sin(t), -cos(t), cos(a) * sin(t)], r = 0.053 * (0.9 + 0.24 * hashI(Math.round(a * 6), Math.round(b * 14) + 40)); return hp(d[0] * r, hh + 0.052 + d[1] * r, d[2] * r); }, 30, 16, c2);
+    if (!up) {
+      MATR = 3;
+      sweep([[0.1, 0.034, 0.16], [0.13, 0.034, 0.2], [0.15, 0.03, 0.225]], t => 0.0235 - 0.0125 * t, 0xf08a35, 12);
+      mitten([0.2, 0.03, 0.02], norm3([0.9, 0.05, 0.3]), 1);
     }
   });
 }
@@ -1104,10 +1145,10 @@ for (const d of [
     name: '눈사람',
     cat: 'deco',
     radius: 0.32,
-    height: 0.82,
+    height: 0.9,
     scale: [0.6, 2.4],
-    meta: { c: 0, at: 0 },
-    variant: m => m.c + '|' + meltOf(m),
+    meta: { c: 0, at: 0, f: 0 },
+    variant: m => [m.c, m.f | 0, meltOf(m)].join('|'),
     build: buildSnowman,
     init: p => p.meta.at || (p.meta.at = Date.now()),
   },
@@ -1158,7 +1199,8 @@ for (const d of [
     classwin: [sw('c', [0xf4efe2, 0xf2dc9a, 0xbcd3dc])],
     snowman: [
       { type: 'act', icon: 'snow', label: '다시 뭉치기', show: p => meltOf(p.meta) > 0, fn: p => (Props.update(p, { meta: { at: Date.now() } }), buildChips()) },
-      sw('c', [0xd23b2e, 0x3d6fa8, 0x3f7d58, 0xe0b04a]),
+      { type: 'act', icon: 'smiley', label: '표정', show: p => meltOf(p.meta) < 6, fn: p => Props.update(p, { meta: { f: ((p.meta.f | 0) + 1) % 3 } }) },
+      sw('c', SNOW_C.map(q => q[0])),
     ],
     camper: [sw('c', CAMP.map(q => q[1]))],
     locks: [{ type: 'act', icon: 'letter', label: '편지함 열기', fn: () => setTimeout(boxOpen) }],

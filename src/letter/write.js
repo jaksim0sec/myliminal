@@ -27,8 +27,57 @@ function penOpen() {
   penUI();
   penTab(Pen.tab);
   penCount();
-  openSheet('pen', () => stickerPick(null));
+  penShow();
 }
+const penFull = () => matchMedia('(pointer:coarse),(max-width:600px)').matches;
+function penShow() {
+  openSheet('pen', () => stickerPick(null));
+  penSize();
+}
+// 종이 폭: 키보드가 떠도 다 보일 크기로 처음부터 잡아서, 키보드가 오르내려도 종이가 그대로 있게 함
+const PEN_R = 0.86; // 종이 높이 / 폭
+function penSize() {
+  if (!penFull()) {
+    pen.style.removeProperty('--pw');
+    pen.classList.remove('tight', 'scr');
+    return;
+  }
+  const head = document.getElementById('penH').offsetHeight + parseFloat(getComputedStyle(pen).paddingTop) + 14,
+    wide = Vis.full <= 480 && innerWidth >= 560,
+    see = wide ? Vis.full : Vis.full - (jget('meadow-kb', 0) || Vis.full * 0.51), // 이 기기 키보드를 한 번 봤으면 그 높이로
+    calm = clamp((Math.max(see, Vis.full * 0.4) - head) / PEN_R, 252, Math.min(innerWidth - 28, 430)),
+    w = Vis.kb ? Math.min(calm, Math.max(252, (Vis.h - head) / PEN_R)) : calm,
+    left = Vis.h - head - w * PEN_R;
+  if (Vis.kb && !wide) jset('meadow-kb', Math.round(Math.max(Vis.full - Vis.h, jget('meadow-kb', 0) || 0)));
+  pen.style.setProperty('--pw', Math.floor(w) + 'px');
+  pen.classList.toggle('tight', Vis.kb && (wide || left < 122));
+  pen.classList.toggle('scr', left < -6);
+  if (left < -6) penSee();
+  if (scrollY) scrollTo(0, 0); // 사파리가 입력칸을 보이려고 밀어 올린 화면을 되돌림
+}
+// 쓰고 있는 줄이 보이게 (종이가 다 안 들어갈 때만)
+function penSee() {
+  const box = document.getElementById('penW'),
+    e = document.activeElement;
+  if (e === penF) box.scrollTop = box.scrollHeight;
+  else if (e === penT) {
+    const lh = parseFloat(getComputedStyle(penT).lineHeight) || 24,
+      m = penT.cloneNode();
+    m.removeAttribute('id');
+    m.style.cssText = 'position:absolute;visibility:hidden;height:0!important;width:' + penT.clientWidth + 'px';
+    penT.parentNode.appendChild(m);
+    m.value = penT.value.slice(0, penT.selectionStart) || ' ';
+    const y = m.scrollHeight;
+    m.remove();
+    box.scrollTop = Math.max(0, penT.offsetTop + y + lh - box.clientHeight + 8);
+  }
+}
+document.getElementById('penX').onclick = () => closeSheet();
+// 종이 밖을 누르면 키보드를 내림. 꾸미기 줄을 누를 때는 키보드를 그대로 둠
+document.getElementById('penW').addEventListener('pointerdown', e => {
+  if (e.target.id === 'penW') document.activeElement.blur();
+});
+document.getElementById('penD').addEventListener('mousedown', e => e.preventDefault());
 function penUI() {
   paperStyle(penP, Pen.paper, Pen.d);
   if (Pen.d.m) Pen.d.m.l = { mat: Look.mat, hat: Look.hat, hd: Look.hd, hc: Look.hc };
@@ -220,7 +269,10 @@ function penTrim() {
   Pen.ok = penT.value;
   penCount();
 }
-penT.addEventListener('input', e => (e.isComposing ? penCount() : penTrim()));
+penT.addEventListener('input', e => {
+  e.isComposing ? penCount() : penTrim();
+  if (pen.classList.contains('scr')) penSee();
+});
 penT.addEventListener('compositionend', penTrim);
 penF.addEventListener('input', e => {
   if (!e.isComposing && [...penF.value].length > LETTER.from) penF.value = [...penF.value].slice(0, LETTER.from).join('');
@@ -238,7 +290,7 @@ document.getElementById('penGo').onclick = async () => {
   try {
     const msg = await letterFly(L, letterSend(L));
     if (msg) {
-      openSheet('pen');
+      penShow();
       toast(msg);
       return;
     }

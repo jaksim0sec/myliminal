@@ -35,10 +35,6 @@
 #navL {
   padding: 0 17px;
 }
-#navL #tbMail {
-  left: auto;
-  right: -4px;
-}
 /* 스페이스 설정 시트를 손님도 같이 씀. ow 주인만, gw 손님만 */
 .guest #home .ow,
 body:not(.guest) #home .gw {

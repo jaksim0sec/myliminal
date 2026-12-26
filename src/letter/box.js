@@ -1,6 +1,7 @@
 // 편지함(주인). 목록 → 한 통씩 읽기. 읽기 힘들 수 있는 편지는 서버가 가려 두고, 누르면 보임
 const MAIL_KEY = 'meadow-mail-v1',
-  Mail = { list: [], t: 3, view: -1 },
+  // st: wait 가져오는 중 · ok · lost 로그인이 풀림 · off 못 가져옴.  gone: 버렸지만 서버에서 아직 안 지워졌을 수 있는 것
+  Mail = { list: [], t: 3, view: -1, st: 'ok', at: -1e9, gone: new Set() },
   boxL = document.getElementById('boxL'),
   boxV = document.getElementById('boxV'),
   boxW = document.getElementById('boxW');
@@ -35,10 +36,23 @@ function mailApply() {
   } catch (_) {}
 }
 function mailTake(list, first) {
-  const old = new Set(Mail.list.map(l => l.id));
-  Mail.list = list.filter(l => l && l.id && typeof l.text === 'string');
+  const old = new Map(Mail.list.map(l => [l.id, l])),
+    cur = Mail.list[Mail.view];
+  Mail.list = list.filter(l => l && l.id && typeof l.text === 'string' && !Mail.gone.has(l.id));
+  // 여기서 이미 읽거나 연 것이 서버에 덜 적혔으면 다시 적음 (읽은 편지가 새 편지로 되살아나지 않게)
+  for (const l of Mail.list) {
+    const o = old.get(l.id);
+    if (o && o.read && !l.read) {
+      l.read = true;
+      mailMark(l, 'read');
+    }
+    if (o && o.veil === false && l.veil) l.veil = false;
+  }
   const fresh = Mail.list.filter(l => !l.read && !old.has(l.id));
+  // 읽던 편지를 번호가 아니라 그 편지로 다시 찾음. 새 편지가 앞에 끼어들어도 엉뚱한 편지를 버리지 않음
+  Mail.view = cur ? Mail.list.findIndex(l => l.id === cur.id) : -1;
   mailApply();
+  mailShow();
   if (!fresh.length || first) return;
   Ltb.pop = performance.now(); // 우편통 위 말풍선이 톡 튀어나옴
   // 우편통이 화면에 없을 때만 말로 알림
@@ -50,16 +64,63 @@ function mailLocal() {
   if (!Net.on) mailTake(jget(MAIL_KEY, []), !Mail.list.length);
 }
 async function mailPull(first) {
+  if (Mail.st !== 'ok') Mail.st = 'wait';
+  mailShow();
   try {
     const r = await api('GET', wpath() + '/letters', undefined, true);
-    if (r.ok) mailTake(r.j.letters || [], first);
-  } catch (_) {}
+    Mail.st = r.ok ? 'ok' : r.code === 401 ? 'lost' : 'off';
+    if (r.ok) {
+      Mail.at = performance.now();
+      mailTake(r.j.letters || [], first);
+    }
+  } catch (_) {
+    Mail.st = 'off';
+  }
+  mailShow();
+  if (Mail.now) {
+    Mail.now = false;
+    if (Sheets.id === 'box' && Mail.view < 0) boxFirst();
+  }
+}
+// 열려 있는 시트에 지금 편지함을 다시 보여 줌
+function mailShow() {
+  if (Sheets.id === 'box') boxUI();
+  mailRow();
+}
+// 스페이스 설정의 편지함 줄
+function mailRow() {
+  const e = document.getElementById('hMail'),
+    n = unread();
+  e.classList.toggle('new', n > 0);
+  e.textContent = n
+    ? '새 편지 ' + n
+    : Mail.list.length
+      ? Mail.list.length + '통'
+      : { wait: '가져오는 중', lost: '로그인이 풀렸어요', off: '가져오지 못했어요', ok: '없음' }[Mail.st];
 }
 function mailBoot() {
-  if (mineOnline()) mailPull(true);
-  else if (!Net.on) mailTake(jget(MAIL_KEY, []), true);
+  mailApply(); // 지난번에 저장된 우편통 깃발은 믿지 않고 내림. 편지를 확인하면 다시 올라감
+  if (mineOnline()) {
+    Mail.st = 'wait';
+    mailPull(true);
+  } else if (!Net.on) mailTake(jget(MAIL_KEY, []), true);
   if ('serviceWorker' in navigator && Net.on) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  // 알림을 누르고 들어왔으면 편지부터
+  if (location.hash === '#letter') {
+    history.replaceState(null, '', location.pathname);
+    const t = setInterval(() => {
+      if (coverOn()) return;
+      clearInterval(t);
+      boxOpen(true);
+    }, 200);
+  }
 }
+if ('serviceWorker' in navigator)
+  navigator.serviceWorker.addEventListener('message', e => {
+    if (e.data !== 'letter') return;
+    if (WORLD.guest) location.href = '/#letter';
+    else boxOpen(true);
+  });
 // 편지 한 통에 생긴 일을 서버(또는 이 기기)에 남김
 function mailMark(q, act) {
   if (mineOnline())
@@ -73,8 +134,17 @@ function boxOpen(now) {
   openSheet('box', () => {
     Mail.view = -1;
   });
-  const i = now === true ? Mail.list.findLastIndex(l => !l.read) : -1;
-  i < 0 ? boxUI() : boxRead(i);
+  if (now === true) boxFirst();
+  boxUI();
+  // 열 때마다 새로 확인함. 바로 읽으러 왔는데 아직 목록이 없으면 오는 대로 펼침
+  if (mineOnline() && (Mail.st !== 'ok' || performance.now() - Mail.at > 4000)) {
+    Mail.now = now === true && Mail.view < 0;
+    mailPull(Mail.now);
+  }
+}
+function boxFirst() {
+  const i = Mail.list.findLastIndex(l => !l.read);
+  if (i >= 0) boxRead(i);
 }
 function boxUI() {
   const l = Mail.list,
@@ -92,8 +162,21 @@ function boxUI() {
   boxL.innerHTML = '';
   if (!l.length) {
     const p = document.createElement('p');
-    p.textContent = '아직 편지가 없어요. 우편통 가까이 온 손님이 넣을 수 있어요.';
+    p.textContent = {
+      wait: '편지를 가져오는 중이에요',
+      lost: '로그인이 풀려서 편지를 볼 수 없어요. 편지는 그대로 있어요',
+      off: '편지를 가져오지 못했어요. 인터넷 연결을 확인해 주세요',
+      ok: '아직 편지가 없어요. 우편통 가까이 온 손님이 넣을 수 있어요',
+    }[Mail.st];
     boxL.appendChild(p);
+    if (Mail.st === 'lost' || Mail.st === 'off') {
+      const b = document.createElement('div');
+      b.className = 'fpill';
+      b.setAttribute('role', 'button');
+      b.textContent = Mail.st === 'lost' ? '열쇠로 다시 들어가기' : '다시 가져오기';
+      b.onclick = () => (Mail.st === 'lost' ? homeAgain() : mailPull());
+      boxL.appendChild(b);
+    }
   }
   l.forEach((q, i) => {
     const d = document.createElement('div');
@@ -137,6 +220,7 @@ document.getElementById('boxDel').onclick = () => {
   if (!q) return;
   const i = Mail.view;
   Mail.list.splice(i, 1);
+  Mail.gone.add(q.id);
   Mail.view = -1;
   boxUI();
   mailApply();
@@ -145,6 +229,7 @@ document.getElementById('boxDel').onclick = () => {
   toast('편지를 버렸어요', () => {
     back = true;
     clearTimeout(tm);
+    Mail.gone.delete(q.id);
     Mail.list.splice(i, 0, q);
     boxUI();
     mailApply();

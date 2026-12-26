@@ -192,18 +192,24 @@ async function homeFind() {
 }
 // 다른 기기에서 열쇠를 바꿨거나 쿠키가 지워짐
 function homeLost() {
+  toast('로그인이 풀려서 저장하지 못했어요', homeAgain, '열쇠 넣기');
+}
+// 손님으로 다시 들어가서 열쇠를 넣게 함
+function homeAgain() {
   Home.own = 0;
   Home.key = '';
   homeWrite();
   homesDrop(Home.name);
-  toast('로그인이 풀려서 저장하지 못했어요', () => location.reload(), '열쇠 넣기');
+  WORLD.gone = true;
+  location.replace(location.pathname + '#key');
+  location.reload();
 }
 async function netBoot() {
   if (!Net.on) return;
   await homeFind();
   if (!Net.name) {
     if (homeMine()) {
-      location.replace('/' + encodeURIComponent(Home.name));
+      location.replace('/' + encodeURIComponent(Home.name) + (location.hash === '#letter' ? '#letter' : ''));
       await new Promise(() => {});
     }
     return;
