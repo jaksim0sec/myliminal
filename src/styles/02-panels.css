@@ -1,0 +1,551 @@
+/* ===== 점프 ===== */
+#jumpBtn {
+  position: fixed;
+  right: calc(20px + env(safe-area-inset-right));
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  width: 60px;
+  height: 60px;
+  border-radius: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 4;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    transform 0.12s,
+    opacity 0.2s;
+}
+#jumpBtn:active {
+  transform: scale(0.9);
+}
+#jumpBtn svg {
+  pointer-events: none;
+}
+.editing #jumpBtn,
+.dressing #jumpBtn,
+.shooting #jumpBtn,
+.sheet #jumpBtn,
+.songing #jumpBtn,
+.asking #jumpBtn {
+  opacity: 0;
+  pointer-events: none;
+}
+/* ===== 위쪽 단추 ===== */
+#tbMail {
+  display: none;
+}
+#tbMail.has {
+  display: flex;
+}
+.editing #tbMail,
+.guest #tbMail {
+  display: none;
+}
+#tbMail i {
+  position: absolute;
+  min-width: 19px;
+  height: 19px;
+  border-radius: 10px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  background: var(--red);
+  color: #fff;
+  font:
+    700 11.5px/19px Pretendard,
+    system-ui,
+    -apple-system,
+    'Apple SD Gothic Neo',
+    'Noto Sans KR',
+    sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+.shooting #topbar,
+.sheet #topbar {
+  opacity: 0;
+  pointer-events: none;
+}
+.shooting #bub,
+.shooting #near,
+.sheet #bub {
+  visibility: hidden;
+}
+#back {
+  position: fixed;
+  padding: 0 18px 0 12px;
+  display: none;
+  align-items: center;
+  gap: 5px;
+  z-index: 5;
+  color: #fff;
+  font:
+    650 13.5px/1 Pretendard,
+    system-ui,
+    -apple-system,
+    'Apple SD Gothic Neo',
+    'Noto Sans KR',
+    sans-serif;
+  cursor: pointer;
+  text-shadow: 0 1px 3px #0006;
+}
+#back svg {
+  width: 20px;
+  height: 20px;
+}
+.preview #back {
+  display: flex;
+}
+.preview.dressing #back,
+.preview.shooting #back,
+.preview.sheet #back {
+  display: none;
+}
+/* ===== 우편통 옆 ===== */
+#near {
+  position: fixed;
+  left: 0;
+  top: 0;
+  display: none;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  border-radius: 19px;
+  padding: 0 15px 0 11px;
+  color: #fff;
+  z-index: 3;
+  cursor: pointer;
+  font-family:
+    Pretendard,
+    system-ui,
+    -apple-system,
+    'Apple SD Gothic Neo',
+    'Noto Sans KR',
+    sans-serif;
+  text-shadow: 0 1px 3px #0006;
+  -webkit-tap-highlight-color: transparent;
+  white-space: nowrap;
+}
+#near svg {
+  width: 20px;
+  height: 20px;
+}
+#near b {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+/* ===== 작은 창 ===== */
+.bs.open {
+  transform: none;
+  visibility: visible;
+  transition:
+    transform 0.34s cubic-bezier(0.2, 0.9, 0.25, 1),
+    bottom 0.2s;
+  bottom: calc(10px + env(safe-area-inset-bottom) + var(--kb, 0px));
+}
+.grip {
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  cursor: grab;
+}
+.grip i {
+  width: 38px;
+  height: 5px;
+  border-radius: 3px;
+  background: #ffffffb8;
+}
+.bs input[type='text'],
+.bs textarea {
+  font-family: inherit;
+  color: #fff;
+  border: 0;
+  outline: 0;
+  background: none;
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: auto;
+}
+.bt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 14.5px;
+  font-weight: 700;
+  cursor: pointer;
+  background: #ffffff2c;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 0.15s,
+    opacity 0.2s;
+}
+.bt:active {
+  transform: scale(0.97);
+}
+.bt.w {
+  background: #fff;
+}
+.bt svg {
+  width: 20px;
+  height: 20px;
+}
+.dim {
+  opacity: 0.4;
+  pointer-events: none;
+}
+/* 내 공간 */
+#home {
+  max-height: calc(100dvh - 40px);
+  display: flex;
+  flex-direction: column;
+}
+#home > :not(#hB),
+#hB > * {
+  flex: none;
+}
+#hB {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  touch-action: pan-y;
+}
+#hB * {
+  touch-action: pan-y;
+}
+#hB::-webkit-scrollbar {
+  display: none;
+}
+#home h3 {
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  padding: 0 4px;
+}
+#home p {
+  font-size: 13px;
+  line-height: 1.55;
+  opacity: 0.86;
+  padding: 4px 4px 0;
+}
+#home .mk {
+  display: block;
+}
+#home .hv,
+#home.has .mk {
+  display: none;
+}
+#home.has .hv {
+  display: block;
+}
+.fld {
+  display: flex;
+  align-items: center;
+  background: #ffffff22;
+  padding: 0 14px;
+  margin-top: 10px;
+  font-size: 15px;
+}
+.fld span {
+  opacity: 0.6;
+  flex: none;
+  font-size: 14px;
+}
+.fld input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  font-size: 16px;
+  font-weight: 600;
+}
+.fld input::placeholder,
+.bs textarea::placeholder {
+  color: #ffffff80;
+}
+#kErr {
+  min-height: 20px;
+  font-size: 12.5px;
+  padding: 6px 4px 4px;
+  color: #ffd9b0;
+}
+.lk {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  border-radius: 16px;
+  background: #ffffff22;
+  padding: 0 6px 0 14px;
+}
+.lk b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14.5px;
+  font-weight: 650;
+}
+.lk .ib {
+  background: #ffffff24;
+}
+.lb {
+  font-size: 12px;
+  font-weight: 650;
+  opacity: 0.72;
+  padding: 13px 6px 6px;
+}
+/* ===== 카메라 ===== */
+#cam {
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  display: none;
+  color: #fff;
+  font-family:
+    Pretendard,
+    system-ui,
+    -apple-system,
+    'Apple SD Gothic Neo',
+    'Noto Sans KR',
+    sans-serif;
+}
+.shooting #cam {
+  display: block;
+}
+#camF {
+  position: fixed;
+  box-shadow: 0 0 0 2000px #0b0f14a6;
+  border-radius: 3px;
+  overflow: visible;
+}
+#camF::before,
+#camF::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+#camF::before {
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      transparent calc(33.33% - 0.5px),
+      #ffffff38 0 calc(33.33% + 0.5px),
+      transparent 0 calc(66.66% - 0.5px),
+      #ffffff38 0 calc(66.66% + 0.5px),
+      transparent 0
+    ),
+    linear-gradient(
+      transparent calc(33.33% - 0.5px),
+      #ffffff38 0 calc(33.33% + 0.5px),
+      transparent 0 calc(66.66% - 0.5px),
+      #ffffff38 0 calc(66.66% + 0.5px),
+      transparent 0
+    );
+}
+#camF i {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border: solid #fff;
+  border-width: 0;
+}
+#camF i:nth-child(1) {
+  left: -2px;
+  top: -2px;
+  border-width: 3px 0 0 3px;
+}
+#camF i:nth-child(2) {
+  right: -2px;
+  top: -2px;
+  border-width: 3px 3px 0 0;
+}
+#camF i:nth-child(3) {
+  left: -2px;
+  bottom: -2px;
+  border-width: 0 0 3px 3px;
+}
+#camF i:nth-child(4) {
+  right: -2px;
+  bottom: -2px;
+  border-width: 0 3px 3px 0;
+}
+#camB {
+  position: absolute;
+  inset: 0;
+  background: #05070a;
+  opacity: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 0, 50% 0, 0 50%, 50% 100%, 100% 50%, 50% 0);
+}
+.snap #camB {
+  animation: iris 0.42s linear;
+}
+@keyframes iris {
+  0% {
+    opacity: 1;
+    clip-path: circle(150% at 50% 50%);
+  }
+  28% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 1;
+  }
+  56% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+#camR {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(12px + env(safe-area-inset-top));
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+}
+#camR div {
+  pointer-events: auto;
+  height: 36px;
+  border-radius: 18px;
+  padding: 0 15px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 36px;
+  cursor: pointer;
+  opacity: 0.75;
+}
+#camR div.on {
+  background: #ffffff38;
+  opacity: 1;
+}
+.cb {
+  position: absolute;
+  bottom: calc(40px + env(safe-area-inset-bottom));
+  width: 52px;
+  height: 52px;
+  border-radius: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff24;
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.cb svg {
+  width: 24px;
+  height: 24px;
+}
+#camX {
+  left: calc(50% - 128px);
+}
+#camHide {
+  left: calc(50% + 76px);
+}
+#camHide.on {
+  background: #fff;
+}
+#camHide.on svg {
+  filter: none;
+}
+#camGo {
+  left: calc(50% - 39px);
+  bottom: calc(27px + env(safe-area-inset-bottom));
+  width: 78px;
+  height: 78px;
+  border-radius: 39px;
+  background: none;
+  border: 4px solid #fff;
+  box-sizing: border-box;
+  padding: 5px;
+}
+#camGo::after {
+  content: '';
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.1s;
+}
+#camGo:active::after {
+  transform: scale(0.86);
+}
+@keyframes dev {
+  0% {
+    filter: brightness(2.6) saturate(0) contrast(0.5);
+  }
+  100% {
+    filter: none;
+  }
+}
+@keyframes eject {
+  0% {
+    transform: translateY(60px) rotate(2.2deg);
+    opacity: 0;
+  }
+  100% {
+    transform: none;
+  }
+}
+.cr {
+  display: flex;
+  gap: 9px;
+  width: min(calc(100vw - 32px), 420px);
+}
+.cr .bt {
+  flex: 1;
+  padding: 0 6px;
+  font-size: 13.5px;
+}
+.cr .bt.on {
+  background: #ffffff66;
+}
+/* ===== 첫 입장 ===== */
+#meGo,
+#meHi {
+  display: none;
+}
+.first #meGo {
+  display: flex;
+  margin-top: 10px;
+}
+.first #meHi {
+  display: block;
+  font-size: 16px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  padding: 0 6px 10px;
+}
+.first #meGrip i {
+  visibility: hidden;
+}
+.first #meGrip {
+  height: 14px;
+  pointer-events: none;
+}
+.first #meBack {
+  display: none;
+}
+#fxRow > span {
+  width: auto !important;
+  flex: 1 !important;
+}
+@media (max-height: 620px) {
+  .pap .pt,
+  .pap textarea {
+    height: 180px;
+  }
+}

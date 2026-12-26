@@ -1,0 +1,72 @@
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' https://t1.kakaocdn.net",
+  "worker-src 'self' blob:",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",
+  "img-src 'self' data: blob: https:",
+  "connect-src 'self' data: blob: https://*.kakao.com",
+  'frame-src https://www.youtube-nocookie.com',
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self' https://*.kakao.com",
+].join('; ');
+export default async function handler(req, res) {
+  const u = new URL(req.url, 'https://' + req.headers.host);
+  const origin = 'https://' + req.headers.host;
+  const path = u.pathname;
+  const secret = process.env.EDGE_SECRET;
+  if (!secret) return res.status(503).end();
+  if (
+    path === '/internal/cleanup' &&
+    (!process.env.CRON_SECRET || req.headers.authorization !== 'Bearer ' + process.env.CRON_SECRET)
+  )
+    return res.status(403).end();
+  if (path.startsWith('/internal') && path !== '/internal/cleanup') return res.status(404).end();
+  if (path.startsWith('//') || path.includes('..') || path === '/app.html') return res.status(404).end();
+  if (!['GET', 'HEAD', 'PUT', 'POST', 'DELETE'].includes(req.method)) return res.status(405).end();
+  const headers = {
+    'x-admin-key': process.env.ADMIN_KEY || '',
+    'x-pub': process.env.VAPID_PUBLIC || '',
+    'x-priv': process.env.VAPID_PRIVATE || '',
+    'x-site': origin,
+    'x-route': path + u.search,
+    'x-edge-secret': secret,
+    'x-owner': req.headers.authorization || '',
+    'x-client': (req.headers['x-vercel-forwarded-for'] || req.headers['x-forwarded-for'] || '').split(',')[0],
+    'x-kakao': process.env.KAKAO_JS_KEY || '',
+  };
+  if (req.headers.origin) headers['x-browser-origin'] = req.headers.origin;
+  let body;
+  if (!['GET', 'HEAD'].includes(req.method)) {
+    const chunks = [];
+    let n = 0;
+    for await (const chunk of req) {
+      n += chunk.length;
+      if (n > 3900000) return res.status(413).end();
+      chunks.push(chunk);
+    }
+    body = Buffer.concat(chunks);
+  }
+  const r = await fetch('https://xpqjjfcyiirospxzykqd.supabase.co/functions/v1/myliminal', {
+    method: req.method === 'HEAD' ? 'GET' : req.method,
+    headers,
+    body,
+    signal: AbortSignal.timeout(26000),
+  });
+  if (path.startsWith('/og/') && r.status === 404) {
+    res.setHeader('location', '/og.jpg');
+    return res.status(302).end();
+  }
+  for (const k of ['cache-control', 'referrer-policy', 'x-content-type-options', 'content-security-policy', 'content-type'])
+    if (r.headers.has(k)) res.setHeader(k, r.headers.get(k));
+  if (!path.startsWith('/api/') && !path.startsWith('/og/') && !path.includes('.') && (r.ok || r.status === 404)) {
+    res.setHeader('content-type', 'text/html; charset=utf-8');
+    res.setHeader('content-security-policy', CSP);
+    if (path === '/' && r.ok) res.setHeader('Vercel-CDN-Cache-Control', 'max-age=300');
+  }
+  if (path === '/sitemap.xml') res.setHeader('content-type', 'application/xml; charset=utf-8');
+  if (path === '/robots.txt') res.setHeader('content-type', 'text/plain; charset=utf-8');
+  res.statusCode = r.status;
+  res.end(req.method === 'HEAD' ? undefined : Buffer.from(await r.arrayBuffer()));
+}

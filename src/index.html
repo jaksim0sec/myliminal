@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="ko">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"
+  /><!--META--><title>내 공간</title
+  ><meta name="description" content="아무도 없는 들판에 물건 몇 개를 두고, 링크로 보여 주는 나만의 3D 공간" /><meta
+    property="og:type"
+    content="website"
+  /><meta property="og:title" content="내 공간" /><meta
+    property="og:description"
+    content="아무도 없는 들판에 물건 몇 개를 두고, 링크로 보여 주는 나만의 3D 공간"
+  /><!--/META--><meta name="theme-color" content="#a9cfe6" /><meta name="mobile-web-app-capable" content="yes" /><meta
+    name="apple-mobile-web-app-title"
+    content="내 공간"
+  /><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" /><!--CSS-->
+  <div id="load">
+    <!--LOAD--><b
+    ></b><!--/LOAD-->
+  </div>
+  <noscript>나만의 3D 공간을 꾸미고 친구에게 편지를 남기려면 자바스크립트를 켜 주세요.</noscript>
+  <canvas id="c"></canvas>
+  <div class="hd" id="hdA" role="button" aria-label="앞쪽 길이"><i>{{icon arrows-horizontal}}</i></div>
+  <div class="hd" id="hdB" role="button" aria-label="뒤쪽 길이"><i>{{icon arrows-horizontal}}</i></div>
+  <div class="hd" id="hdC" role="button" aria-label="폭"><i>{{icon arrows-horizontal}}</i></div>
+  <div class="hd" id="hdD" role="button" aria-label="폭"><i>{{icon arrows-horizontal}}</i></div>
+  <div id="addBtn" data-glass="29" aria-label="여기에 놓으면 취소">{{icon x}}</div>
+  <div id="sheet" data-glass="30" data-gx="1.6,-.30">
+    <div id="deckC">
+      <div id="trayP">
+        <div id="sheetGrip"><i></i></div>
+        <div id="sheetBody"></div>
+        <div id="skyRow">
+          <div class="gp">
+            <div id="fxRow" class="rw" role="switch">
+              <i class="ri" id="fxIc"></i>
+              <div><span id="fxName"></span><small id="fxWhen"></small></div>
+              <i class="swi"></i>
+            </div>
+            <div class="rw" id="moonPill" role="switch">
+              <i class="ri">{{icon moon}}</i>
+              <div>낮달</div>
+              <i class="swi"></i>
+            </div>
+          </div>
+          <div class="gp">
+            <div class="er">
+              {{icon cloud}}<span>구름</span
+              ><input id="cloudRange" type="range" min="0" max="1" step=".01" aria-label="구름 양" />
+            </div>
+            <div class="er">
+              {{icon clock}}<span>시간</span
+              ><input id="timeRange" type="range" min="0" max="24" step="0.01" value="12" aria-label="시간" /><span id="clock"
+                >--:--</span
+              >
+              <div class="pill" id="timePill" role="button"><b>지금</b></div>
+            </div>
+            <div class="er">
+              {{icon sparkle}}<span>몽환</span
+              ><input id="dreamRange" type="range" min="0" max="1" step=".01" value=".65" aria-label="몽환" />
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="dock">
+        <div class="dr" id="dkRow">
+          <b id="dkName"></b><span id="dkSize"></span>
+          <div id="selChips"></div>
+          <div id="dkEnter" role="button">{{icon door-open}}들어가 보기</div>
+          <div class="ib" id="dkClose" role="button" aria-label="닫기">{{icon x}}</div>
+        </div>
+        <div class="dr">
+          <div id="selDial" role="slider" aria-label="돌리기">
+            <div id="selTicks"></div>
+            <i class="mid"></i>
+          </div>
+          <div class="ib" id="dkTurn" role="button" aria-label="45도 돌리기">{{icon arrow-clockwise}}</div>
+          <div class="ib" id="dkLess" role="button" aria-label="작게">{{icon minus}}</div>
+          <div class="ib" id="dkMore" role="button" aria-label="크게">{{icon plus}}</div>
+          <div class="ib" id="dkTwin" role="button" aria-label="하나 더">{{icon copy}}</div>
+          <div class="ib" id="selDel" role="button" aria-label="치우기">{{icon trash}}</div>
+        </div>
+      </div>
+      <div id="toolP">
+        <div class="dr">
+          <div id="trailBar">
+            <div class="ib" data-w="0.32" role="button" aria-label="좁은 길"><i style="width: 7px; height: 7px"></i></div>
+            <div class="ib" data-w="0.55" role="button" aria-label="보통 길"><i style="width: 12px; height: 12px"></i></div>
+            <div class="ib" data-w="1" role="button" aria-label="넓은 길"><i style="width: 19px; height: 19px"></i></div>
+            <i class="sep"></i>
+            <div class="ib" data-e="1" role="button" aria-label="길 지우기">{{icon eraser}}</div>
+          </div>
+          <div id="wallHint"></div>
+          <div id="toolX" role="button">그만</div>
+        </div>
+      </div>
+    </div>
+    <div id="sheetTabs" role="tablist">
+      <div data-t="obj" role="tab" aria-label="물건">{{icon cube}}물건</div>
+      <div data-t="build" role="tab" aria-label="구조물">{{icon bank}}구조물</div>
+      <div data-t="ground" role="tab" aria-label="바닥">{{icon plant}}바닥</div>
+      <div data-t="sky" role="tab" aria-label="하늘">{{icon cloud-sun}}하늘</div>
+      <div data-t="me" role="tab" aria-label="정령">{{icon smiley}}정령</div>
+    </div>
+  </div>
+  <div id="bub">
+    <div id="bubBox" data-glass="20" data-gx="1.4,-.58">
+      <div id="bubMain">
+        <i class="bars"><i></i><i></i><i></i></i>{{icon music-notes note}}
+        <div class="ttl2"><span id="bubT"></span></div>
+      </div>
+      <div id="bubA"></div>
+      <div id="bubM"></div>
+      <textarea id="bubMemo" rows="1" maxlength="60" placeholder="메모..." aria-label="한마디"></textarea>
+    </div>
+    <div id="bubX" role="button" aria-label="노래 지우기">{{icon x}}</div>
+  </div>
+  <div id="songSheet" data-glass="30" data-gx="2,-.74">
+    <div id="songGrip"><i></i></div>
+    <div id="songBar">
+      {{icon magnifying-glass}}<input id="songQ" type="text" placeholder="검색..." autocomplete="off" enterkeyhint="search" />
+    </div>
+    <div id="songList"></div>
+  </div>
+  <div id="topbar">
+    <div id="navL" data-glass="24" data-gx="1.2,-.10" role="button" aria-label="이 공간">
+      <span id="tbMail" role="button" aria-label="새 편지"><i></i></span>
+      <div class="ava" id="navA">{{icon house}}</div>
+      <div class="nt"><b id="navName"></b><span id="navAt"></span></div>
+    </div>
+    <div id="gstL" role="button" aria-label="이 공간 소개"><b id="gstN"></b><span id="gstW"></span></div>
+    <div id="navE" class="cap" data-glass="24">
+      <div class="tbi dim" id="tbUndo" role="button" title="되돌리기" aria-label="되돌리기">{{icon arrow-u-up-left}}</div>
+      <div class="tbi dim" id="tbRedo" role="button" title="다시 하기" aria-label="다시 하기">{{icon arrow-u-up-right}}</div>
+    </div>
+    <div class="sp"></div>
+    <div id="tbShare" role="button">{{icon export}}공유</div>
+    <div id="gstR" data-glass="23" data-gx="1.2,-.10" role="button">
+      <div class="ava" id="gstA">{{icon smiley}}</div>
+      <b id="gstT">나도 만들기</b>
+    </div>
+    <div id="tbDone" role="button">{{icon check}}완료</div>
+    <div class="tb" id="tbView" data-glass="24" role="button" title="처음 시점으로" aria-label="처음 시점으로">
+      {{icon crosshair}}
+    </div>
+  </div>
+  <div id="tools" data-glass="25">
+    <div class="tbi" id="tbEdit" role="button" title="꾸미기" aria-label="꾸미기">{{icon paint-brush}}</div>
+    <div class="tbi" id="gstS" role="button" title="이 공간 알려 주기" aria-label="이 공간 알려 주기">{{icon export}}</div>
+    <div class="tbi" id="camBtn" role="button" title="사진 찍기" aria-label="사진 찍기">{{icon camera}}</div>
+  </div>
+  <div id="meDone" role="button">{{icon check}}완료</div>
+  <div id="stL"></div>
+  <div id="jumpBtn" data-glass="30" role="button" aria-label="점프">{{icon arrow-fat-up}}</div>
+  <div id="back" role="button">{{icon x}}손님 눈으로 보기 끝내기</div>
+  <div id="arr">
+    <b id="arrN"></b>
+    <div><span id="arrD"></span><i id="arrW"></i></div>
+  </div>
+  <div id="near" data-glass="19" data-gx="1.4,-.42" role="button"></div>
+  <div id="ltb">
+    <div id="ltbBox" data-glass="20" data-gx="1.4,-.58" role="button" aria-label="새 편지 읽기">
+      <div>{{icon envelope-simple}}<b></b></div>
+      <span></span>
+    </div>
+  </div>
+  <div id="eyes" data-glass="15" data-gx="1.4,-.42" role="button">{{icon eye}}<b></b></div>
+  <input type="file" id="picIn" accept="image/*" hidden />
+  <div id="home" class="bs" data-glass="30" data-gx="1.8,-.36">
+    <div class="grip"><i></i></div>
+    <div class="hdr">
+      <b>스페이스 설정</b>
+      <div class="ib" id="hX" role="button" aria-label="닫기">{{icon x}}</div>
+    </div>
+    <div id="hB">
+      <div class="idc">
+        <div class="ava" id="hAva"></div>
+        <div class="idt">
+          <input
+            type="text"
+            id="hT"
+            maxlength="16"
+            placeholder="별명"
+            autocomplete="off"
+            enterkeyhint="done"
+            aria-label="별명"
+          /><span id="hUrl"></span>
+        </div>
+        <div id="hDress" role="button">정령 꾸미기</div>
+      </div>
+      <div class="gp">
+        <div class="rw">
+          <i class="ri">{{icon text-align-left}}</i
+          ><input type="text" id="hD" maxlength="70" placeholder="한 줄 소개" autocomplete="off" enterkeyhint="done" />
+        </div>
+        <div class="rw" role="button">
+          <i class="ri">{{icon link}}</i>
+          <div>주소</div>
+          <em id="hAddr"></em>{{icon caret-right}}
+        </div>
+        <div class="rw" id="hKrow" role="button">
+          <i class="ri">{{icon key}}</i>
+          <div>열쇠<small>다른 기기에서 고칠 때 써요</small></div>
+          {{icon caret-right}}
+        </div>
+      </div>
+      <div class="gp">
+        <div class="rw" role="button">
+          <i class="ri">{{icon envelope-simple}}</i>
+          <div>편지함</div>
+          <em id="hMail"></em>{{icon caret-right}}
+        </div>
+        <div class="rw" id="hBell" role="switch">
+          <i class="ri">{{icon bell}}</i>
+          <div>새 편지 알림<small>창을 닫아 둬도 알려 줘요</small></div>
+          <i class="swi"></i>
+        </div>
+        <div class="rw" id="hIdx" role="switch">
+          <i class="ri">{{icon magnifying-glass}}</i>
+          <div>검색에 나오게<small>켜면 검색엔진에 공개돼요</small></div>
+          <i class="swi"></i>
+        </div>
+      </div>
+      <div class="gp">
+        <div class="rw" id="hSeen">
+          <i class="ri">{{icon user}}</i>
+          <div>다녀간 사람</div>
+          <em id="hSeenN"></em>
+        </div>
+        <div class="rw" id="hSee" role="button">
+          <i class="ri">{{icon eye}}</i>
+          <div>손님 눈으로 보기</div>
+          {{icon caret-right}}
+        </div>
+        <div class="rw" id="hHow" role="button">
+          <i class="ri">{{icon hand-pointing}}</i>
+          <div>사용법 다시 보기</div>
+          {{icon caret-right}}
+        </div>
+        <div class="rw red" id="resetAll" role="button">
+          <i class="ri">{{icon arrow-counter-clockwise}}</i>
+          <div>전체 초기화</div>
+        </div>
+        <div class="rw red" id="hBye" role="button">
+          <i class="ri">{{icon trash}}</i>
+          <div>공간 지우기</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="make" class="bs" data-glass="30" data-gx="1.8,-.36">
+    <div class="grip"><i></i></div>
+    <div class="s1">
+      <div class="hdr"><b>내 주소 정하기</b></div>
+      <div class="fld" style="margin-top: 4px">
+        <label>별명</label
+        ><input type="text" id="mNick" maxlength="16" placeholder="보여 줄 이름" autocomplete="off" enterkeyhint="next" />
+      </div>
+      <div class="fld">
+        <span id="mHost"></span
+        ><input
+          type="text"
+          id="mN"
+          maxlength="20"
+          placeholder="name"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          inputmode="url"
+          enterkeyhint="done"
+        />
+      </div>
+      <p class="nte">주소를 아는 사람은 사진과 공간을 볼 수 있어요. <a href="/help" target="_blank" rel="noopener">공개 범위 안내</a></p><div id="mErr"></div>
+      <div class="bt w" id="mGo" role="button">만들기</div>
+    </div>
+    <div class="s2">
+      <div class="hdr"><b>열쇠를 저장해 두세요</b></div>
+      <div id="mKey"></div>
+      <p class="nte" style="padding: 10px 8px 12px">다른 기기에서 내 공간을 고칠 때 필요해요. 잃어버리면 다시 찾을 수 없어요.</p>
+      <div class="two">
+        <div class="bt" id="mKc" role="button">{{icon copy}}복사</div>
+        <div class="bt" id="mKs" role="button">{{icon image}}사진으로 저장</div>
+      </div>
+      <div class="bt w" id="mOk" role="button" style="margin-top: 8px">저장했어요</div>
+    </div>
+  </div>
+  <div id="veil"></div>
+  <div id="coach">
+    <div id="coachP"><span id="coachT"></span><i id="coachX" role="button" aria-label="안내 그만 보기">{{icon x}}</i></div>
+    <div id="coachF"><i></i></div>
+    <div id="coachR"></div>
+  </div>
+  <div id="inviteAction" hidden><button id="acceptInvite"></button><button id="hideInvite" aria-label="닫기">{{icon x}}</button></div>
+  <div id="shr">
+    <div id="shrB"></div>
+    <div class="ftop">
+      <div class="fx" id="shrX" role="button" aria-label="닫기">{{icon x}}</div>
+      <div class="sp"></div>
+      <div class="fpill" id="shrP" role="button">{{icon camera}}새로 찍기</div>
+      <div class="fpill" id="shrF" role="button">{{icon magic-wand}}필터</div>
+    </div>
+    <div id="sendMode"><button id="toText">초대장</button><button id="toImage">사진 카드</button></div>
+    <div id="inviteBody">
+      <div id="invitePaper">
+        <div class="postmark"><span>MyLiminal</span><i>{{icon envelope-simple}}</i></div>
+        <textarea id="inviteText" rows="2" maxlength="90" placeholder="초대 문구를 써 주세요" aria-label="초대 문구"></textarea>
+        <div id="inviteURL"></div>
+      </div>
+      <div id="invitePick"><button data-invite="mail">편지 받기</button><button data-invite="stone">돌쌓기</button><button data-invite="visit">놀러 오기</button></div>
+    </div>
+    <div id="shrC"></div>
+    <div id="shrD"><i></i><i></i><i></i></div>
+    <div id="shrT">
+      <div data-k="ig" role="button" aria-label="스토리">{{icon brand-instagram|image-square}}스토리</div>
+      <div data-k="kk" role="button" aria-label="카카오톡">{{icon brand-kakaotalk|chat-circle-dots}}카카오톡</div>
+      <div data-k="dc" role="button" aria-label="디스코드">{{icon brand-discord|game-controller}}디스코드</div>
+      <div data-k="ln" role="button" aria-label="링크">{{icon link}}링크 복사</div><div data-k="copy" role="button">{{icon copy}}전체 복사</div>
+      <div data-k="sv" role="button" aria-label="저장">{{icon download-simple}}저장</div>
+    </div>
+    <div id="shrGo" data-k="go" role="button"></div>
+    <div id="shrN"></div>
+  </div>
+  <div id="ed">
+    <div class="ftop">
+      <div class="fx" id="edX" role="button" aria-label="닫기">{{icon x}}</div>
+      <div class="sp"></div>
+      <div class="fpill w" id="edGo" role="button">다음</div>
+    </div>
+    <div id="edM"><canvas id="edV"></canvas></div>
+    <div id="edS">
+      <input id="edR" type="range" min="0" max="1" step=".01" value="1" aria-label="세기" /><span id="edRn"></span>
+    </div>
+    <div id="edL"></div>
+    <div id="edT" role="tablist">
+      <div data-t="f" role="tab">필터</div>
+      <div data-t="a" role="tab">조정</div>
+    </div>
+  </div>
+  <div id="keyIn" class="bs" data-glass="30" data-gx="1.8,-.40">
+    <div class="grip"><i></i></div>
+    <div id="gT"></div>
+    <div id="gD"></div>
+    <div class="lb">이 공간의 주인이면 열쇠를 넣어요</div>
+    <div class="fld">
+      <input
+        type="text"
+        id="kIn"
+        placeholder="XXXX-XXXX-XXXX"
+        autocomplete="off"
+        autocapitalize="characters"
+        spellcheck="false"
+        style="font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.06em"
+      />
+    </div>
+    <div id="kErr"></div>
+    <div class="bt w" id="kGo" role="button">들어가기</div>
+    <div id="gRep" role="button">{{icon flag}}<span>이 공간 신고하기</span></div>
+  </div>
+  <div id="pen" class="bs" data-glass="30" data-gx="1.8,-.36">
+    <div class="grip"><i></i></div>
+    <div class="pap" id="penP" data-p="cream">
+      <div class="pin">
+        <textarea id="penT" class="pt" placeholder="이 공간 주인에게" enterkeyhint="enter"></textarea>
+        <div class="pf">
+          <span id="penN"></span><input type="text" id="penF" placeholder="보내는 이 (안 써도 돼요)" autocomplete="off" />
+          <div class="stm" id="penM" hidden></div>
+        </div>
+      </div>
+      <div class="stk" id="penK"></div>
+    </div>
+    <div id="penD">
+      <div id="penTabs" role="tablist">
+        <div data-t="paper" role="tab">종이</div>
+        <div data-t="text" role="tab">글씨</div>
+        <div data-t="sticker" role="tab">스티커</div>
+        <div data-t="stamp" role="tab">우표</div>
+      </div>
+      <div id="penS"></div>
+    </div>
+    <div class="bt w" id="penGo" role="button">{{icon paper-plane-tilt}}보내기</div>
+    <div id="penV">읽기 힘든 말이 있는지 AI(구글 Gemini)가 먼저 읽어 봐요</div>
+  </div>
+  <div id="box" class="bs" data-glass="30" data-gx="1.8,-.36">
+    <div class="grip"><i></i></div>
+    <div id="boxH">편지함</div>
+    <div id="boxL"></div>
+    <div class="rd">
+      <div class="rdp">
+        <div class="pap" id="boxV"></div>
+        <div id="boxVeil" role="button" hidden>
+          <b>가려 둔 편지예요</b><span>마음이 상할 수 있는 말이 있을지도 몰라요</span>
+          <div class="fpill">그래도 볼래요</div>
+        </div>
+      </div>
+      <div class="pbar">
+        <div class="ib" id="boxBack" role="button" aria-label="목록으로">{{icon caret-left}}</div>
+        <span id="boxW"></span>
+        <div class="ib" id="boxDel" role="button" aria-label="버리기">{{icon trash}}</div>
+        <div class="ib" id="boxPrev" role="button" aria-label="앞 편지">{{icon arrow-up}}</div>
+        <div class="ib" id="boxNext" role="button" aria-label="다음 편지">{{icon arrow-down}}</div>
+      </div>
+    </div>
+  </div>
+  <div id="fly" aria-hidden="true"></div>
+  <div id="okay" data-glass="32" data-gx="1.4,-.5" role="status">
+    <svg viewBox="0 0 64 64">
+      <circle cx="32" cy="32" r="21" />
+      <path d="M22.5 32.800l6.6 6.7 12.8-14" /></svg
+    ><span></span>
+  </div>
+  <div id="lkS" class="bs" data-glass="30" data-gx="1.8,-.36">
+    <div class="grip"><i></i></div>
+    <div class="hdr"><b id="lkT"></b></div>
+    <div class="fld">
+      <input
+        type="text"
+        id="lkI"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        inputmode="url"
+        enterkeyhint="done"
+      />
+    </div>
+    <div class="fld"><input type="text" id="lkN" maxlength="24" autocomplete="off" enterkeyhint="done" /></div>
+    <div class="err" id="lkE"></div>
+    <div class="two">
+      <div class="bt" id="lkOff" role="button">떼기</div>
+      <div class="bt w" id="lkGo" role="button">잇기</div>
+    </div>
+  </div>
+  <div id="byeS" class="bs" data-glass="30" data-gx="1.8,-.36">
+    <div class="grip"><i></i></div>
+    <div class="hdr"><b>공간을 지울까요?</b></div>
+    <p class="nte">주소, 물건, 그림, 받은 편지가 서버에서 모두 사라져요. 되돌릴 수 없어요. 지우려면 주소를 그대로 써 주세요.</p>
+    <div class="fld">
+      <input type="text" id="byeI" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" />
+    </div>
+    <div class="err" id="byeE"></div>
+    <div class="two">
+      <div class="bt" id="byeNo" role="button">그만두기</div>
+      <div class="bt red" id="byeGo" role="button">지우기</div>
+    </div>
+  </div>
+  <div id="pv">
+    <div class="ftop">
+      <div class="fx" id="pvX" role="button" aria-label="닫기">{{icon x}}</div>
+    </div>
+    <div id="pvS"></div>
+    <div id="pvB">
+      <b id="pvN"></b>
+      <div class="fpill" id="pvGo" role="button">{{icon arrow-square-out}}<span></span></div>
+    </div>
+  </div>
+  <div id="tv">
+    <div class="ftop">
+      <div class="fx" id="tvX" role="button" aria-label="닫기">{{icon x}}</div>
+      <b id="tvN"></b>
+    </div>
+    <div id="tvB"><div id="tvS"></div></div>
+  </div>
+  <div id="cam">
+    <div id="camF">
+      <i></i><i></i><i></i><i></i>
+      <div id="camB"></div>
+    </div>
+    <div id="camR"></div>
+    <div class="cb" id="camX" role="button" aria-label="닫기">{{icon x}}</div>
+    <div class="cb" id="camGo" role="button" aria-label="찍기"></div>
+    <div class="cb" id="camHide" role="button" aria-label="정령 빼기">{{icon user-minus}}</div>
+  </div>
+  <div id="me" class="bs" data-glass="30" data-gx="1.6,-.10">
+    <div id="meGrip"><i></i></div>
+    <div id="meHi">내 정령을 꾸며 볼까요?</div>
+    <div id="meTop">
+      <div id="meTabs" role="tablist">
+        <div data-t="head" role="tab">머리</div>
+        <div data-t="face" role="tab">얼굴</div>
+        <div data-t="hat" role="tab">모자</div>
+        <div data-t="wear" role="tab">옷</div>
+      </div>
+      <div class="ib" id="meDice" role="button" aria-label="무작위로 꾸미기">{{icon dice-five}}</div>
+      <div class="ib" id="meBack" role="button" aria-label="처음 모습으로">{{icon arrow-counter-clockwise}}</div>
+    </div>
+    <div id="meGrid"></div>
+    <div id="meColor">
+      <div id="mePal"></div>
+      <div id="meMix">
+        <input id="meHue" type="range" min="0" max="1" step=".005" aria-label="색상" /><input
+          id="meTone"
+          type="range"
+          min="0"
+          max="1"
+          step=".005"
+          aria-label="밝기"
+        />
+      </div>
+    </div>
+    <div id="meInk">
+      <i></i><input id="meSize" type="range" min="0" max="1" step=".01" value=".42" aria-label="붓 굵기" />
+      <div class="ib" id="meMir" role="button" aria-label="양쪽 똑같이">{{icon flip-horizontal}}</div>
+      <div class="ib" id="meUndo" role="button" aria-label="한 획 되돌리기">{{icon arrow-u-up-left}}</div>
+      <div class="ib" id="meWipe" role="button" aria-label="얼굴 다 지우기">{{icon broom}}</div>
+    </div>
+    <div class="bt w" id="meGo" role="button">들어가기</div>
+  </div>
+  <div id="ask" class="bs" data-glass="30" data-gx="1.6,-.42">
+    <b>공간을 초기화할까요?</b>
+    <p>놓은 물건과 구조물, 길, 바닥과 하늘이 모두 바뀌어요. 바로 뒤에 되돌릴 수 있어요.</p>
+    <div id="askMe" role="switch">정령도 처음 모습으로<i></i></div>
+    <div class="abt">
+      <div id="askEmpty" role="button">텅 비우기</div>
+      <div id="askFirst" role="button">처음 배치로</div>
+    </div>
+    <div class="abt"><div id="askNo" role="button" style="background: none; height: 36px">그만두기</div></div>
+  </div>
+  <div id="toast" data-glass="20" data-gx="1.4,-.58">
+    <span></span>
+    <div role="button">되돌리기</div>
+  </div>
+  <svg id="ring"><path /></svg>
+  <div hidden>
+    <select id="flow">
+      <option value="real" selected>실제 시간</option>
+      <option value="0">멈춤</option>
+      <option value=".015">느리게</option>
+      <option value=".05">보통</option>
+      <option value=".35">빠르게</option></select
+    ><select id="dream">
+      <option value="1">강하게</option>
+      <option value=".65" selected>보통</option>
+      <option value=".35">약하게</option>
+      <option value="0">끔</option></select
+    ><select id="hat">
+      <option value="beanie">비니</option>
+      <option value="fashion-cap">패션 캡</option>
+      <option value="baker-boy-cap" selected>빵모자</option>
+      <option value="headphones">헤드셋</option>
+      <option value="none">없음</option></select
+    ><select id="mat"></select
+    ><button id="reset"></button>
+  </div>
+  <!--JS-->
+</html>

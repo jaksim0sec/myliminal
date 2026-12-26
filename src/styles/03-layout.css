@@ -1,0 +1,323 @@
+/* ===== 위: 왼쪽은 이 공간, 오른쪽은 할 일 ===== */
+#topbar {
+  pointer-events: none;
+}
+#topbar > * {
+  pointer-events: auto;
+}
+#topbar .sp {
+  flex: 1;
+  pointer-events: none;
+  min-width: 0;
+}
+.cap {
+  display: flex;
+  align-items: center;
+  padding: 0 3px;
+  flex: none;
+}
+.cap .tbi.dim {
+  opacity: 0.38;
+  pointer-events: none;
+}
+#navL {
+  display: flex;
+  align-items: center;
+  color: #fff;
+  cursor: pointer;
+  min-width: 0;
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.18s ease-out;
+}
+#navL:active {
+  transform: scale(0.95);
+}
+#navL svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  filter: drop-shadow(0 1px 1.5px #0004);
+}
+#navL b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#tbDone {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.15s;
+}
+#tbDone:active {
+  transform: scale(0.95);
+}
+#navE,
+body:not(.editing) #tbDone,
+.editing #navL {
+  display: none;
+}
+.editing #navE {
+  display: flex;
+}
+#navE .tbi {
+  display: flex;
+}
+.preview #navL {
+  display: none;
+}
+#tbView {
+  position: fixed;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.2s,
+    visibility 0s 0.2s,
+    transform 0.18s;
+}
+#tbView.has {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 0.2s,
+    transform 0.18s;
+}
+.editing #tbView {
+  display: none;
+}
+/* ===== 아래: 꾸미기 판 하나. 탭은 늘 보이고, 고른 것에 따라 위로 늘어남 ===== */
+#sheet {
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  width: min(calc(100vw - 20px), 520px);
+  color: #fff;
+  z-index: 5;
+  font-family:
+    Pretendard,
+    system-ui,
+    -apple-system,
+    'Apple SD Gothic Neo',
+    'Noto Sans KR',
+    sans-serif;
+}
+.editing #sheet {
+  transform: none;
+  visibility: visible;
+}
+.editing.moving #sheet,
+.editing.carrying #sheet,
+.songing #sheet,
+.asking #sheet {
+  transform: translateY(calc(100% + 30px)) !important;
+}
+#deckC {
+  height: 0;
+  overflow: hidden;
+}
+#deckC > div {
+  display: none;
+}
+#deckC > div.on {
+  display: block;
+  animation: pane 0.22s ease-out;
+}
+@keyframes pane {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+#sheetTabs div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: 11px;
+  line-height: 12px;
+  font-weight: 680;
+}
+#sheetTabs div:active svg {
+  transform: scale(0.88);
+}
+#sheetGrip {
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  cursor: grab;
+}
+#sheetGrip i {
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: #ffffffa8;
+}
+#sheetBody {
+  display: flex;
+  gap: 6px;
+  max-height: none;
+  overflow-x: auto;
+  overflow-y: hidden;
+  touch-action: pan-x;
+  padding: 0 2px 4px;
+  margin: 0;
+  border-radius: 20px;
+  overscroll-behavior-x: contain;
+}
+.cell,
+.fit .cell {
+  flex: 1 0 88px;
+  height: 106px;
+  touch-action: pan-x;
+}
+.cell.pic {
+  flex: 1 1 0;
+}
+.cell.bk {
+  flex: 0 0 50px;
+}
+.cell.grp::before {
+  top: 0;
+  height: 7px;
+  left: 14px;
+  right: 14px;
+}
+.cell.grp::after {
+  display: none;
+}
+#skyRow {
+  margin: 0 2px 4px;
+}
+#fxRow {
+  gap: 7px;
+  height: 44px;
+}
+#fxRow .pill {
+  height: 34px;
+  padding: 0 13px 0 9px;
+  border-radius: 17px;
+}
+#fxRow .pill svg {
+  width: 19px;
+  height: 19px;
+}
+#resetAll {
+  font-size: 13px;
+  font-weight: 650;
+}
+#dock {
+  position: static;
+  width: auto;
+  margin: 0;
+  padding: 6px 0 2px;
+  transform: none !important;
+  visibility: inherit;
+  border-radius: 0;
+  transition: none !important;
+}
+.editing.selecting:not(.sheeting):not(.carrying):not(.songing) #dock {
+  visibility: inherit;
+}
+#dock #selDial {
+  margin-right: 2px;
+}
+#toolP {
+  padding: 10px 2px 4px;
+}
+#toolP .dr {
+  height: 44px;
+  gap: 8px;
+}
+#wallHint,
+.walling:not(.walled) #wallHint,
+.trailing:not(.trailed) #wallHint {
+  position: static;
+  translate: none;
+  display: block;
+  padding: 0 0 0 10px;
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+  font-size: 14px;
+  font-weight: 680;
+  line-height: 1.35;
+  text-shadow: 0 1px 3px #0005;
+}
+#trailBar {
+  position: static;
+  translate: none;
+  padding: 0;
+  height: 44px;
+  flex: none;
+}
+.trailing #wallHint {
+  display: none !important;
+}
+.trailing #trailBar {
+  flex: 1;
+}
+#toolX {
+  flex: none;
+  height: 38px;
+  padding: 0 17px;
+  border-radius: 19px;
+  background: #fff;
+  font-size: 14px;
+  font-weight: 720;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+/* 새 물건을 끌고 있을 때만 나오는 취소 자리 */
+#addBtn,
+.editing #addBtn {
+  transform: translateY(110px);
+  visibility: hidden;
+}
+.editing.carrying #addBtn {
+  transform: none;
+  visibility: visible;
+  transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.editing.carrying #addBtn.hot {
+  transform: scale(1.22);
+}
+.carrying #addBtn svg {
+  transform: none;
+}
+@media (min-width: 620px) {
+  .cell,
+  .fit .cell {
+    flex-basis: 78px;
+  }
+}
+@media (max-height: 480px) {
+  .cell {
+    height: 84px;
+  }
+}
+#gT {
+  font-size: 17px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  padding: 0 6px;
+}
+#gD {
+  font-size: 13px;
+  line-height: 1.5;
+  opacity: 0.86;
+  padding: 4px 6px 12px;
+}
+#gD:empty {
+  padding-bottom: 8px;
+}
+.two {
+  display: flex;
+  gap: 8px;
+}
+.two .bt {
+  flex: 1;
+}

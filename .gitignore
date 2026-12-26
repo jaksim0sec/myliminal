@@ -1,0 +1,12 @@
+node_modules/
+public/
+dist/
+.wrangler/
+.dev.vars
+*.log
+test/shots/
+supabase/generated.js
+supabase/worker/
+.vercel/
+.env*
+test/*-temp.mjs

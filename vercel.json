@@ -1,0 +1,1 @@
+{"buildCommand":null,"installCommand":"","outputDirectory":"public","functions":{"api/index.js":{"maxDuration":30}},"regions":["syd1"],"crons":[{"path":"/internal/cleanup","schedule":"17 19 * * *"}],"routes":[{"src":"/a/(.*)","headers":{"Cache-Control":"public,max-age=31536000,immutable"},"continue":true},{"handle":"filesystem"},{"src":"/(.*)","dest":"/api/index.js"}]}

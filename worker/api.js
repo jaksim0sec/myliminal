@@ -1,0 +1,257 @@
+// 주인 요청은 Authorization: Bearer 열쇠
+//   GET    push-key                 알림 공개 키
+//   GET    music/chart · music/search?q=
+//   GET    tube/:id                 유튜브 영상 제목 (볼 수 없는 영상이면 404)
+//   POST   w                        {name,key} 새 공간
+//   GET    w/:name                  공간 읽기 (?v=1 방문으로 셈)
+//   PUT    w/:name                  저장 (주인)
+//   DELETE w/:name                  공간 지우기 (주인 또는 관리자)
+//   POST   w/:name/auth             열쇠 확인
+//   POST   w/:name/here             {id} 지금 보고 있어요 → {now}
+//   POST   w/:name/stone            돌탑에 돌 하나 (한 사람 하루 하나) → {stones}
+//   POST   w/:name/report           {why} 신고
+//   GET·PUT w/:name/p/:id           그림
+//   POST   w/:name/letters          편지 넣기 / GET 읽기(주인) / POST :id/read · :id/unveil / DELETE :id
+//   POST   w/:name/push             알림 받을 기기 (주인)
+//   GET    admin/reports            신고 목록 (관리자)
+import { letters } from './letters.js';
+import { music } from './music.js';
+import { picture } from './page.js';
+import { cut, fail, json, limit, line, okId, okName, readBody, same, sha, tries } from './util.js';
+
+const MAX_BODY = 1_600_000,
+  MAX_PIC = 900_000,
+  PICS = 40,
+  HERE = 75_000;
+
+export async function api(req, env, ctx, url) {
+  const m = req.method,
+    db = env.DB,
+    ip = req.headers.get('cf-connecting-ip') || 'local';
+  const seg = url.pathname
+    .slice(5)
+    .split('/')
+    .map(s => {
+      try {
+        return decodeURIComponent(s);
+      } catch {
+        return '';
+      }
+    });
+  if (m !== 'GET') {
+    const o = req.headers.get('origin');
+    if (o && o !== url.origin) return fail('origin', 403);
+  }
+  const bearer = (req.headers.get('authorization') || '').replace(/^Bearer /, '');
+  const admin = async () => !!env.ADMIN_KEY && bearer.length > 15 && same(await sha(bearer), await sha(env.ADMIN_KEY));
+
+  if (seg[0] === 'push-key') return json({ key: env.VAPID_PUBLIC || '' });
+  if (seg[0] === 'music') return music(req, env, ctx, url, seg[1], ip);
+  if (seg[0] === 'tube' && m === 'GET') return tube(env, seg[1] || '', ip);
+  if (seg[0] === 'admin' && seg[1] === 'reports' && m === 'GET') {
+    if (!(await admin())) return fail('key', 401);
+    const r = await db
+      .prepare(
+        'SELECT world, COUNT(*) n, MAX(at) at, GROUP_CONCAT(why, " / ") why FROM reports GROUP BY world ORDER BY n DESC LIMIT 200',
+      )
+      .all();
+    return json({ reports: r.results });
+  }
+  if (seg[0] !== 'w') return fail('not found', 404);
+
+  if (m === 'POST' && seg.length === 1) {
+    const b = await readBody(req),
+      n = b && String(b.name || ''),
+      key = b && String(b.key || '').replace(/[^0-9A-Z]/g, '');
+    if (!b || !okName(n) || key.length !== 12) return fail('bad', 400);
+    if (!(await limit(env, 'new', ip, 86400, 10))) return fail('limit', 429);
+    const r = await db
+      .prepare("INSERT INTO worlds(name,keyhash,body,made) VALUES(?,?,'{}',?) ON CONFLICT(name) DO NOTHING")
+      .bind(n, await sha(n + ':' + key), Date.now())
+      .run();
+    return r.meta.changes ? json({ ok: true }) : fail('taken', 409);
+  }
+
+  const name = seg[1] || '',
+    what = seg[2] || '';
+  if (!okName(name)) return fail('bad', 400);
+  const w = await db
+    .prepare(what ? 'SELECT name,keyhash,stones FROM worlds WHERE name=?' : 'SELECT * FROM worlds WHERE name=?')
+    .bind(name)
+    .first();
+  if (!w) return fail('not found', 404);
+  // 열쇠가 맞으면 null, 아니면 돌려줄 답. 한 사람이 15분에 10번까지만 틀릴 수 있음
+  const owner = async () => {
+    const k = bearer.replace(/[^0-9A-Z]/g, '');
+    if (k.length !== 12) return fail('key', 401);
+    if ((await tries(env, 'key', ip + name, 900)) >= 10) return fail('limit', 429);
+    if (same(await sha(name + ':' + k), w.keyhash)) return null;
+    await limit(env, 'key', ip + name, 900, 10);
+    return fail('key', 401);
+  };
+
+  if (!what) return world(req, env, ctx, url, { name, w, ip, owner, admin });
+  if (what === 'auth' && m === 'POST') return (await owner()) || json({ ok: true });
+  if (what === 'letters') return letters(req, env, ctx, { name, ip, id: seg[3], act: seg[4], owner });
+  if (what === 'here' && m === 'POST') {
+    const b = await readBody(req, 200),
+      id = b && String(b.id || ''),
+      now = Date.now();
+    if (!okId(id)) return fail('bad', 400);
+    if (!(await limit(env, 'here', ip, 60, 40))) return fail('limit', 429);
+    const [, r] = await db.batch([
+      b.bye
+        ? db.prepare('DELETE FROM here WHERE world=? AND id=?').bind(name, id)
+        : db
+            .prepare('INSERT INTO here(world,id,until) VALUES(?,?,?) ON CONFLICT(world,id) DO UPDATE SET until=excluded.until')
+            .bind(name, id, now + HERE),
+      db.prepare('SELECT COUNT(*) n FROM here WHERE world=? AND until>? AND id<>?').bind(name, now, id),
+    ]);
+    return json({ now: r.results[0].n, stones: w.stones });
+  }
+  if (what === 'stone' && m === 'POST') {
+    const data = await readBody(req, 200);
+    if (!data) return fail('bad', 400);
+    const device = typeof data.device === 'string' && /^[a-f0-9]{24}$/.test(data.device) ? data.device : null;
+    if (data.device !== undefined && !device) return fail('bad', 400);
+    const day = Math.floor((Date.now() + 32400000) / 86400000);
+    if (!(await limit(env, 'stone-abuse', ip + '|' + name, 3600, 80))) return fail('limit', 429);
+    const k = await sha([env.SALT || '', 'stone', name, day, device || ip].join('|'));
+    const hit = await db
+      .prepare('INSERT INTO hits(k,n,until) VALUES(?,1,?) ON CONFLICT(k) DO UPDATE SET n=n+1 RETURNING n')
+      .bind(k, (day + 1) * 86400 - 32400)
+      .first();
+    if (hit.n > 1) return fail('already', 429);
+
+    const r = await db.prepare('UPDATE worlds SET stones=stones+1 WHERE name=? RETURNING stones').bind(name).first();
+    return json({ stones: r.stones });
+  }
+  if (what === 'report' && m === 'POST') {
+    const b = await readBody(req);
+    if (!(await limit(env, 'report', ip, 86400, 10))) return fail('limit', 429);
+    await db
+      .prepare('INSERT OR REPLACE INTO reports(world,who,why,at) VALUES(?,?,?,?)')
+      .bind(name, (await sha(ip + (env.SALT || ''))).slice(0, 24), line(b && b.why, 100), Date.now())
+      .run();
+    return json({ ok: true });
+  }
+  if (what === 'p' && okId(seg[3] || '')) return pics(req, env, name, seg[3], owner);
+  if (what === 'push' && (m === 'POST' || m === 'DELETE')) {
+    const no = await owner();
+    if (no) return no;
+    let u;
+    try {
+      u = new URL((await readBody(req)).endpoint);
+    } catch {
+      return fail('bad', 400);
+    }
+    if (u.protocol !== 'https:' || !/(^|\.)(googleapis\.com|mozilla\.com|windows\.com|push\.apple\.com)$/.test(u.hostname))
+      return fail('bad', 400);
+    if (m === 'DELETE') {
+      await db.prepare('DELETE FROM pushes WHERE endpoint=? AND world=?').bind(u.href, name).run();
+      return json({ ok: true });
+    }
+    await db.prepare('INSERT OR REPLACE INTO pushes(endpoint,world,at) VALUES(?,?,?)').bind(u.href, name, Date.now()).run();
+    return json({ ok: true });
+  }
+  return fail('not found', 404);
+}
+
+async function world(req, env, ctx, url, { name, w, ip, owner, admin }) {
+  const m = req.method,
+    db = env.DB;
+  if (m === 'GET') {
+    if (url.searchParams.get('v') && (await limit(env, 'visit', ip + name, 1800, 1)))
+      ctx.waitUntil(db.prepare('UPDATE worlds SET visits=visits+1 WHERE name=?').bind(name).run());
+    return json({
+      ...JSON.parse(w.body),
+      face: w.face,
+      title: w.title,
+      desc: w.descr,
+      cover: w.cover,
+      index: !!w.listed,
+      at: w.at,
+      visits: w.visits,
+      stones: w.stones,
+      veil: !!env.GEMINI_API_KEY,
+    });
+  }
+  if (m === 'PUT') {
+    const no = await owner();
+    if (no) return no;
+    const b = await readBody(req, MAX_BODY);
+    if (!b || !Array.isArray(b.props) || b.props.length > 600) return fail('bad', 400);
+    const keep = { props: b.props, env: b.env || {}, tz: cut(b.tz, 60), spot: b.spot || null, look: b.look || null };
+    const face =
+      b.face === undefined
+        ? w.face
+        : /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]*$/.test(b.face) && b.face.length < 1_200_000
+          ? b.face
+          : '';
+    const cover = okId(String(b.cover || '')) ? b.cover : '';
+    await db
+      .prepare('UPDATE worlds SET body=?,face=?,title=?,descr=?,cover=?,listed=?,at=? WHERE name=?')
+      .bind(JSON.stringify(keep), face, line(b.title, 30), line(b.desc, 70), cover, b.index ? 1 : 0, Date.now(), name)
+      .run();
+    const use = [cover, ...b.props.map(p => p && p.m && p.m.img)].filter(x => x && okId(String(x))).slice(0, 90);
+    ctx.waitUntil(
+      db
+        .prepare(`DELETE FROM pics WHERE world=? AND at<? AND id NOT IN (${use.map(() => '?').join() || "''"})`)
+        .bind(name, Date.now() - 6e5, ...use)
+        .run(),
+    );
+    return json({ ok: true });
+  }
+  if (m === 'DELETE') {
+    if (!(await admin())) {
+      const no = await owner();
+      if (no) return no;
+    }
+    await db.batch(
+      ['worlds:name', 'pics:world', 'letters:world', 'pushes:world', 'here:world', 'reports:world'].map(q => {
+        const [t, c] = q.split(':');
+        return db.prepare(`DELETE FROM ${t} WHERE ${c}=?`).bind(name);
+      }),
+    );
+    return json({ ok: true });
+  }
+  return fail('not found', 404);
+}
+
+async function pics(req, env, name, id, owner) {
+  const db = env.DB;
+  if (req.method === 'GET') {
+    const d = await db.prepare('SELECT type,data FROM pics WHERE world=? AND id=?').bind(name, id).first();
+    return d ? picture(d, 31536000) : fail('not found', 404);
+  }
+  if (req.method !== 'PUT') return fail('not found', 404);
+  const no = await owner();
+  if (no) return no;
+  const b = await readBody(req, MAX_PIC * 1.4),
+    g = b && /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(b.url || '');
+  if (!g) return fail('bad', 400);
+  const n = await db.prepare('SELECT COUNT(*) n FROM pics WHERE world=? AND id<>?').bind(name, id).first();
+  if (n.n >= PICS) return fail('full', 413);
+  const raw = Uint8Array.from(atob(g[2]), c => c.charCodeAt(0));
+  if (raw.length > MAX_PIC) return fail('big', 413);
+  await db
+    .prepare('INSERT OR REPLACE INTO pics(world,id,type,data,at) VALUES(?,?,?,?,?)')
+    .bind(name, id, 'image/' + g[1], raw, Date.now())
+    .run();
+  return json({ ok: true });
+}
+
+async function tube(env, id, ip) {
+  if (!/^[\w-]{11}$/.test(id)) return fail('bad', 400);
+  if (!(await limit(env, 'tube', ip, 600, 60))) return fail('limit', 429);
+  try {
+    const base = env.TUBE_BASE || 'https://www.youtube.com';
+    const r = await fetch(`${base}/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}`, {
+      signal: AbortSignal.timeout(5000),
+    });
+    if (r.status >= 400 && r.status < 500) return fail('not found', 404);
+    return json({ title: line((await r.json()).title, 60) });
+  } catch {
+    return json({ title: '' }); // 유튜브가 대답이 없으면 제목 없이 이어 줌
+  }
+}
