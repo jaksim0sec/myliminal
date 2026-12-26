@@ -10,7 +10,7 @@ function avaUI() {
         avaURL = localStorage.getItem(AVA_KEY) || '';
       } catch (_) {}
   }
-  for (const el of document.querySelectorAll('.ava:not(#gstA,#pfAva)')) {
+  for (const el of document.querySelectorAll(WORLD.guest ? '.ava:not(#gstA,#hAva)' : '.ava:not(#gstA)')) {
     el.classList.toggle('pic', !!avaURL);
     el.style.backgroundImage = avaURL ? `url(${avaURL})` : '';
   }

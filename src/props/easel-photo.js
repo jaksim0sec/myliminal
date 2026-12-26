@@ -17,7 +17,7 @@ function picPut(id, url) {
   } catch (_) {
     toast('이 기기에 자리가 없어서 그림은 이번만 보여요');
   }
-  netPic(id, url);
+  return netPic(id, url);
 }
 function picGet(id) {
   let u = Pics.get(id);
@@ -467,7 +467,7 @@ async function easelPaint(p, im, style) {
   try {
     await (style === 'wash' ? paintWash : paintOil)(src, out, step);
     const id = picId(),
-      url = out.toDataURL('image/jpeg', 0.85);
+      url = out.toDataURL('image/jpeg', 0.8);
     texFill(live.t, out);
     PicTex.set(id, { ok: true, t: live.t });
     picPut(id, url);

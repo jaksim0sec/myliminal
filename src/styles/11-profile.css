@@ -39,86 +39,16 @@
   left: auto;
   right: -4px;
 }
-/* 얼굴 바로 아래로 펼쳐지는 작은 판 */
-#prof {
-  position: fixed;
-  z-index: 8;
-  top: calc(68px + env(safe-area-inset-top));
-  right: calc(12px + env(safe-area-inset-right));
-  width: min(300px, calc(100vw - 24px));
-  max-height: calc(100dvh - 90px - var(--kb, 0px));
-  overflow-y: auto;
-  box-sizing: border-box;
-  padding: 12px;
-  border-radius: 28px;
-  color: #fff;
-  font-family: var(--ft);
-  visibility: hidden;
-  opacity: 0;
-  transform: translateY(-8px) scale(0.97);
-  transform-origin: 90% 0;
-  transition:
-    transform 0.2s cubic-bezier(0.2, 0.9, 0.25, 1),
-    opacity 0.16s,
-    visibility 0s 0.2s;
-  text-shadow: 0 1px 3px #0005;
+/* 스페이스 설정 시트를 손님도 같이 씀. ow 주인만, gw 손님만 */
+.guest #home .ow,
+body:not(.guest) #home .gw {
+  display: none !important;
 }
-#prof.open {
-  visibility: visible;
-  opacity: 1;
-  transform: none;
-  transition:
-    transform 0.2s cubic-bezier(0.2, 0.9, 0.25, 1),
-    opacity 0.16s;
+.guest #hT {
+  pointer-events: none;
 }
-.sheet:has(#prof.open) #topbar {
-  opacity: 1;
-  pointer-events: auto;
-}
-#prof .who {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 2px 6px 10px;
-}
-#prof .who .ava {
-  width: 54px;
-  height: 54px;
-}
-#prof .who div:last-child {
-  min-width: 0;
-}
-#prof .who b,
-#prof .who span {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-#prof .who b {
-  font: 750 18px/1.3 var(--ft);
-  letter-spacing: -0.03em;
-}
-#prof .who span {
-  font: 550 12.5px/1.35 var(--ft);
-  opacity: 0.8;
-}
-#prof .gp + .gp {
-  margin-top: 8px;
-}
-#prof input {
-  width: 100%;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  color: #fff;
-  background: none;
-  user-select: text;
-  -webkit-user-select: text;
-  font: 600 16px/1 var(--ft);
-}
-#prof input::placeholder {
-  color: #ffffff94;
+#pfGo input {
+  font: 600 16px/1 var(--ft) !important;
 }
 #pfGo {
   display: none;

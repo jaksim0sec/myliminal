@@ -1,0 +1,194 @@
+/* 공유 시트. 미리보기는 받는 사람이 보게 될 모습 그대로 */
+#shr .card {
+  position: relative;
+  border-radius: 22px;
+  overflow: hidden;
+  background: #ffffff1f;
+}
+#shr #shrV {
+  position: static;
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 800/420;
+}
+#shr .nte a,
+#make .nte a {
+  color: inherit;
+}
+#shr .cap2 {
+  padding: 11px 16px 13px;
+}
+#shrTi {
+  display: block;
+  width: 100%;
+  height: 26px;
+  padding: 0;
+  font: 750 18px/26px var(--ft) !important;
+  letter-spacing: -0.03em;
+  text-overflow: ellipsis;
+}
+#shrTi::placeholder {
+  color: #ffffff94;
+}
+#shrTi:read-only {
+  pointer-events: none;
+}
+#shrD,
+#shrU {
+  font: 550 13px/1.4 var(--ft);
+  letter-spacing: -0.01em;
+  opacity: 0.8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#shrU:empty {
+  display: none;
+}
+#shrCam {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 17px;
+  font-size: 13px;
+  background: #10161a8c;
+}
+#shr:not(.mine) #shrCam {
+  display: none;
+}
+#shrT {
+  display: flex;
+  justify-content: space-around;
+  padding: 16px 0 8px;
+}
+#shrT div {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font: 620 12.5px/1 var(--ft);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  overflow: visible;
+  -webkit-tap-highlight-color: transparent;
+}
+#shrT i {
+  width: 54px;
+  height: 54px;
+  border-radius: 27px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff26;
+  overflow: hidden;
+  transition: transform 0.15s;
+}
+#shrT div:active i {
+  transform: scale(0.92);
+}
+#shrT svg {
+  width: 25px;
+  height: 25px;
+}
+#shrT [data-k='kk'] svg,
+#shrT [data-k='ig'] svg,
+#shrT [data-k='dc'] svg {
+  width: 30px;
+  height: 30px;
+  stroke: none;
+}
+#shr:not(.shot) [data-k='sv'],
+#shr.shot [data-k='dc'] {
+  display: none;
+}
+#shr.new #shrT,
+#shr:not(.new) #shrNew,
+#shr:not(.mine) #shrK,
+#shr.new #shrK {
+  display: none;
+}
+#shrNew {
+  padding-top: 10px;
+}
+#shrNew .bt {
+  margin-top: 10px;
+}
+#shrE {
+  font: 550 12.5px/1.4 var(--ft);
+  color: #ffd9b0;
+  padding: 0 6px;
+}
+#shrE:not(:empty) {
+  padding-top: 8px;
+}
+#shrK {
+  margin-top: 8px;
+}
+/* 예전 초대 링크로 온 손님용 단추 */
+#inviteAction {
+  position: fixed;
+  bottom: calc(85px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  height: 48px;
+  border-radius: 24px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 6px 20px #0000002e;
+}
+#inviteAction button {
+  width: auto;
+  height: 48px;
+  margin: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  font: 720 15px/1 var(--ft);
+  letter-spacing: -0.02em;
+  padding: 0 6px 0 20px;
+  white-space: nowrap;
+}
+#inviteAction #hideInvite {
+  padding: 0 14px 0 6px;
+  opacity: 0.6;
+}
+#hideInvite svg {
+  width: 17px;
+  height: 17px;
+}
+#inviteAction[hidden],
+body:is(.sheet, .still, .shooting) #inviteAction {
+  display: none !important;
+}
+.sheet #near {
+  pointer-events: none !important;
+  visibility: hidden;
+}
+@media (max-height: 640px) {
+  #shr .card {
+    display: flex;
+    align-items: center;
+  }
+  #shr #shrV {
+    width: 46%;
+  }
+  #shr .cap2 {
+    flex: 1;
+    min-width: 0;
+  }
+  #shrCam {
+    top: auto;
+    bottom: 8px;
+    right: auto;
+    left: 8px;
+  }
+}

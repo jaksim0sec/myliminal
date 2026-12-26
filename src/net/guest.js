@@ -68,7 +68,9 @@ function netWorldReady() {
         fx.clearRect(0, 0, FN, FN);
         fx.drawImage(im, 0, 0, FN, FN);
         Face.used = Face.dirty = true;
-        Face.saveT = 1;
+        try {
+          localStorage.setItem('meadow-face-v1', w.face); // 받은 것을 다시 올리지 않음
+        } catch (_) {}
       };
       im.src = w.face;
     }

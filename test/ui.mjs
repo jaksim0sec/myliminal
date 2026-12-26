@@ -132,16 +132,16 @@ try {
   });
   await step('공유에서 주소 만들기', async () => {
     await A.tap('#tbShare', 6000);
-    await A.tap('#shrGo', 2000);
+    assert.equal(await A.run('Sheets.id+shr.className.includes("new")'), 'shrtrue');
+    await A.shot('1-share-new');
     name = 'night-' + (Date.now() % 99999);
-    await A.p.fill('#mNick', '밤의 들판');
-    await A.p.fill('#mN', name);
-    await A.tap('#mGo', 5000);
+    await A.p.fill('#shrTi', '밤의 들판');
+    await A.p.fill('#shrN', name);
+    await A.tap('#shrMk', 5000);
     assert.equal(await A.run('location.pathname'), '/' + name);
     key = await A.run('Home.key');
     assert.match(key, /^[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$/);
-    await A.tap('#mOk', 2500);
-    assert.equal(await A.run('Shr.on'), true);
+    assert.equal(await A.run('Sheets.id+getComputedStyle(shrT).display'), 'shrflex');
     await A.shot('1-share');
     await A.tap('#shrX', 2500);
   });
@@ -178,6 +178,35 @@ try {
     const w = await (await fetch(`${S.url}/api/w/${name}`)).json();
     assert.ok(w.props.length > 3 && w.title === '밤의 들판');
     assert.ok(!JSON.stringify(w).includes(key));
+  });
+  await step('걷기만 하면 서버에 저장하지 않고, 창을 숨길 때 한 번만', async () => {
+    const put = [];
+    A.p.on('request', r => r.method() === 'PUT' && put.push(r.postData()?.length || 0));
+    await A.run('X+=2;Z+=1');
+    await A.wait(9000);
+    await A.run('X-=1;Z+=2');
+    await A.wait(9000);
+    assert.deepEqual(put, []);
+    await A.run('Object.defineProperty(document,"hidden",{value:true,configurable:true});document.dispatchEvent(new Event("visibilitychange"))');
+    await A.wait(1500);
+    assert.equal(put.length, 1);
+    assert.ok(put[0] < 6000, '저장 한 번 ' + put[0]);
+    await A.run('delete document.hidden;document.dispatchEvent(new Event("visibilitychange"))');
+    const w = await (await fetch(`${S.url}/api/w/${name}`)).json();
+    assert.equal(w.spot.x, await A.run('spotNow().x'));
+    // 얼굴은 그렸을 때 한 번만 올라가고, 그 뒤 저장에는 안 실림
+    put.length = 0;
+    await A.run('fx.fillStyle="#c33";fx.fillRect(200,300,90,90);Face.used=Face.dirty=true;faceSave()');
+    await A.until('Net.dirty===0&&!Net.busy');
+    const f = (await (await fetch(`${S.url}/api/w/${name}`)).json()).face;
+    assert.ok(f.startsWith('data:image/webp') && f.length < 40000);
+    await A.run('Props.update(Props.list[0],{yaw:1.234})');
+    await A.wait(9000);
+    await A.until('Net.dirty===0&&!Net.busy');
+    assert.equal(put.length, 2);
+    assert.ok(put[1] < 6000);
+    assert.equal((await (await fetch(`${S.url}/api/w/${name}`)).json()).face, f);
+    console.log('   저장 크기', put.join(', '), '바이트');
   });
   await step('손님: 주인이 앉아 있고, 고치는 버튼은 없음', async () => {
     await A.run('window.__pause=1');
@@ -242,9 +271,9 @@ try {
   });
   await step('손님: 공간이 없어도 프로필에서 정령을 꾸미고, 주소로 다른 데 감', async () => {
     await G.tap('#gstR', 1500);
-    assert.equal(await G.run('Sheets.id'), 'prof');
+    assert.equal(await G.run('Sheets.id'), 'home');
     await G.shot('2-profile');
-    await G.tap('#pfDress', 2500);
+    await G.tap('#hDress', 2500);
     assert.deepEqual(await G.run('[panelOpen,WORLD.guest,Home.name]'), [true, true, '']);
     await G.run('setLook({mat:"4",hat:"beanie"})');
     await G.shot('2-dress');
@@ -261,7 +290,23 @@ try {
     assert.match(await G.run('pfE.textContent'), /맞지 않아요/);
     await G.shot('2-go');
     await G.run('closeSheet()');
-    await G.wait(600);
+    await G.wait(1800);
+  });
+  await step('손님도 같은 공유 시트. 이름은 못 고치고 바로 보냄', async () => {
+    await G.tap('#gstS', 3500);
+    assert.deepEqual(await G.run('[Sheets.id,shrH.textContent,shrTi.value,shrTi.readOnly,getComputedStyle(shrCam).display,getComputedStyle(shrK).display]'), [
+      'shr',
+      '이 공간 공유',
+      '밤의 들판',
+      true,
+      'none',
+      'none',
+    ]);
+    await G.shot('2-share-guest');
+    await G.tap('#shr [data-k=ln]', 600);
+    assert.match(await G.run('toastEl.textContent'), /복사했어요/);
+    await G.run('closeSheet()');
+    await G.wait(1800);
   });
   await step('라디오 말풍선을 누르면 노래 정보', async () => {
     await G.run('const r=Props.list.find(p=>p.type==="radio");r.meta.song={t:"밤 산책",a:"누구",art:"",id:"7"};X=r.x+1.4;Z=r.z+1.4;home()');
@@ -271,7 +316,7 @@ try {
     assert.deepEqual(await G.run('[Sheets.id,siT.textContent,siS.textContent]'), ['si', '밤 산책', '누구']);
     await G.shot('2-song');
     await G.run('closeSheet()');
-    await G.wait(600);
+    await G.wait(1800);
   });
   await step('편지: 우편통 앞에서 꾸미고 보냄', async () => {
     await G.stand('mailbox');
@@ -362,7 +407,11 @@ try {
     await G.shot('6-edit');
     const at = () => G.run('[targetYaw,...Edit.focus]'),
       a = await at();
-    await G.drag([60, 200], [200, 230], null, 900);
+    // 물건도 정령도 없는 빈 곳을 찾아서 끔
+    const from = await G.run(
+      '(()=>{for(let y=150;y<620;y+=40)for(let x=40;x<200;x+=40)if(!pickProp(x,y,[20,40])&&!heroHit(x,y)&&document.elementFromPoint(x,y)===c)return[x,y]})()',
+    );
+    await G.drag(from, [from[0] + 140, from[1] + 30], null, 900);
     const b = await at();
     assert.ok(Math.abs(b[0] - a[0]) > 0.4 && Math.hypot(b[1] - a[1], b[2] - a[2]) < 0.05, JSON.stringify([a, b]));
     await G.wait(1500);
@@ -375,7 +424,7 @@ try {
     const N = await device('새 브라우저', '/' + name + url.slice(url.indexOf('#')));
     assert.equal(await N.run('location.hash'), '');
     assert.deepEqual(await N.run('[Look.mat,Home.name]'), [await G.run('Look.mat'), '']);
-    await N.until('Sheets.id==="prof"');
+    await N.until('Sheets.id==="home"');
     await N.wait(900);
     await N.shot('6-bring');
     await N.run('window.old=1');

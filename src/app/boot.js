@@ -46,7 +46,7 @@ async function boot() {
       visitClock();
     }),
   );
-  if (Bring.home) setTimeout(() => (visitSettle(), profOpen()), 1500);
+  if (Bring.home) setTimeout(() => (visitSettle(), openHome()), 1500);
   sinceTell();
   arriveInvite();
   if (document.getElementById('inviteAction').hidden) coachStart();

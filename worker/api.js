@@ -20,9 +20,9 @@ import { picture } from './page.js';
 import { cut, fail, json, limit, line, okId, okName, readBody, same, sha, tries } from './util.js';
 
 const MAX_BODY = 1_600_000,
-  MAX_PIC = 900_000,
-  PICS = 40,
-  HERE = 75_000;
+  MAX_PIC = 400_000,
+  PICS = 16, // 이젤 그림과 링크 미리보기 사진
+  HERE = 200_000;
 
 export async function api(req, env, ctx, url) {
   const m = req.method,
@@ -76,7 +76,7 @@ export async function api(req, env, ctx, url) {
     what = seg[2] || '';
   if (!okName(name)) return fail('bad', 400);
   const w = await db
-    .prepare(what ? 'SELECT name,keyhash,stones FROM worlds WHERE name=?' : 'SELECT * FROM worlds WHERE name=?')
+    .prepare(what || m === 'PUT' ? 'SELECT name,keyhash,stones FROM worlds WHERE name=?' : 'SELECT * FROM worlds WHERE name=?')
     .bind(name)
     .first();
   if (!w) return fail('not found', 404);
@@ -182,16 +182,17 @@ async function world(req, env, ctx, url, { name, w, ip, owner, admin }) {
     const b = await readBody(req, MAX_BODY);
     if (!b || !Array.isArray(b.props) || b.props.length > 600) return fail('bad', 400);
     const keep = { props: b.props, env: b.env || {}, tz: cut(b.tz, 60), spot: b.spot || null, look: b.look || null };
+    // 얼굴 그림은 새로 보냈을 때만 고쳐 씀 (안 그러면 저장할 때마다 수십 KB를 다시 쓰게 됨)
     const face =
       b.face === undefined
-        ? w.face
-        : /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]*$/.test(b.face) && b.face.length < 1_200_000
+        ? null
+        : /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]*$/.test(b.face) && b.face.length < 600_000
           ? b.face
           : '';
     const cover = okId(String(b.cover || '')) ? b.cover : '';
     await db
-      .prepare('UPDATE worlds SET body=?,face=?,title=?,descr=?,cover=?,listed=?,at=? WHERE name=?')
-      .bind(JSON.stringify(keep), face, line(b.title, 30), line(b.desc, 70), cover, b.index ? 1 : 0, Date.now(), name)
+      .prepare(`UPDATE worlds SET body=?,title=?,descr=?,cover=?,listed=?,at=?${face === null ? '' : ',face=?'} WHERE name=?`)
+      .bind(JSON.stringify(keep), line(b.title, 30), line(b.desc, 70), cover, b.index ? 1 : 0, Date.now(), ...(face === null ? [] : [face]), name)
       .run();
     const use = [cover, ...b.props.map(p => p && p.m && p.m.img)].filter(x => x && okId(String(x))).slice(0, 90);
     ctx.waitUntil(
@@ -230,6 +231,7 @@ async function pics(req, env, name, id, owner) {
   const b = await readBody(req, MAX_PIC * 1.4),
     g = b && /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(b.url || '');
   if (!g) return fail('bad', 400);
+  if (!(await limit(env, 'pic', req.headers.get('cf-connecting-ip') || 'local', 86400, 60))) return fail('limit', 429);
   const n = await db.prepare('SELECT COUNT(*) n FROM pics WHERE world=? AND id<>?').bind(name, id).first();
   if (n.n >= PICS) return fail('full', 413);
   const raw = Uint8Array.from(atob(g[2]), c => c.charCodeAt(0));

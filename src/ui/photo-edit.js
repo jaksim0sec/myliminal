@@ -5,8 +5,7 @@ const Ed = { on: false, src: null, e: PF0(), tab: 'f', a: 'ex', next: null, from
   edL = document.getElementById('edL'),
   edR = document.getElementById('edR'),
   edRn = document.getElementById('edRn');
-const still = () => Ed.on || Shr.on || Tv.on || Pv.on;
-// from: 'cam' 카메라에서 / 'share' 공유 화면에서
+const still = () => Ed.on || Tv.on || Pv.on;
 function edOpen(src, from, e) {
   Ed.on = true;
   Ed.src = src;
@@ -15,7 +14,7 @@ function edOpen(src, from, e) {
   Ed.tab = 'f';
   ed.classList.add('on');
   document.body.classList.add('still');
-  document.getElementById('edGo').textContent = from === 'share' ? '완료' : '다음';
+  document.getElementById('edGo').textContent = '다음';
   edFit();
   edTab('f');
   edDraw();
@@ -143,16 +142,12 @@ for (const [ty, v0] of [
   });
 document.getElementById('edX').onclick = () => {
   edClose();
-  if (Ed.from === 'share' && Shr.on) return;
 };
 document.getElementById('edGo').onclick = () => {
   const e = Ed.e,
     src = Ed.src;
   edClose();
-  if (Ed.from === 'share' && Shr.on) {
-    Shr.e = e;
-    shrDraw();
-  } else shareOpen({ src, e });
+  shareOpen({ src, e });
 };
 addEventListener('resize', () => {
   if (Ed.on) {

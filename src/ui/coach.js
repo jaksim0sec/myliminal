@@ -34,7 +34,7 @@ const COACH = {
     tick: s => (s.in = s.in || UI.editMode),
   },
   finish: { text: '다 되면 완료', at: () => $q('#tbDone'), done: () => !UI.editMode },
-  share: { text: '링크로 보여 줄 수 있어요', at: () => $q('#tbShare'), secs: 6, done: () => Shr.on },
+  share: { text: '링크로 보여 줄 수 있어요', at: () => $q('#tbShare'), secs: 6, done: () => Sheets.id === 'shr' },
   // 손님: 남기고 갈 수 있는 곳을 풍경 안에서 짚어 줌
   leave: {
     text: s => (s.p.type === 'mailbox' ? '우편통에 편지를 남길 수 있어요' : '돌탑에 돌 하나 얹고 가도 돼요'),
@@ -86,7 +86,7 @@ function coachFrame(dt) {
   s.tick && s.tick(s);
   if (coachBusy() || (Coach.wait -= dt) > 0) {
     coachEl.classList.remove('on');
-    if (s.k === 'share' && Shr.on) coachNext();
+    if (s.k === 'share' && Sheets.id === 'shr') coachNext();
     return;
   }
   s.t += dt;

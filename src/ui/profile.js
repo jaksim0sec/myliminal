@@ -1,21 +1,12 @@
-// 내 프로필. 내 공간이든 남의 공간이든 오른쪽 위에 늘 같은 얼굴로 있음
-//   정령 꾸미기 · 내 공간 · 다른 공간으로 가기 · 앱 안 브라우저에서 나가기. 공간이 없어도 다 쓸 수 있음
+// 스페이스 설정 시트에서 주인과 손님이 같이 쓰는 줄: 다른 공간으로 가기 · 브라우저로 이어 가기 · 넘겨받은 공간
+//   오른쪽 위 얼굴을 누르면 어느 공간에서든 같은 시트가 열림. 손님에게는 꾸미기·내 공간·가기만 보임
 const pEl = k => document.getElementById('pf' + k),
   goWhy = { t: 0 };
-function profOpen(go) {
-  if (UI.editMode) setEdit(false);
-  profUI();
-  pEl('Go').classList.toggle('open', !!go);
+function profUI() {
+  const has = !!(Home.name && Home.key);
   pEl('E').textContent = '';
   goWhy.t = 0;
-  openSheet('prof');
-}
-function profUI() {
-  const has = !!(Home.name && Home.key),
-    away = WORLD.guest || !has;
-  pEl('N').textContent = Home.title || (has ? '/' + Home.name : '손님');
-  pEl('U').textContent = has ? '/' + Home.name : '정령은 이 기기에 저장돼요';
-  pEl('HomeT').firstChild.textContent = has ? (away ? '내 공간으로' : '스페이스 설정') : WORLD.guest ? '내 공간 만들기' : '내 주소 정하기';
+  pEl('HomeT').textContent = has ? '내 공간으로' : '내 공간 만들기';
   pEl('Out').style.display = inApp ? '' : 'none';
   pEl('OutT').textContent = inApp + '에서는 정령과 공간이 따로 저장돼요';
   const b = Bring.home;
@@ -37,18 +28,12 @@ function profUI() {
 }
 document.getElementById('gstR').onclick = () => {
   if (WORLD.preview) return toast('손님도 여기서 정령을 꾸며요');
-  Sheets.id === 'prof' ? closeSheet() : profOpen();
-};
-pEl('Dress').onclick = () => {
-  closeSheet();
-  setPanel(true);
+  openHome();
 };
 pEl('Home').onclick = () => {
-  const has = Home.name && Home.key;
-  if (WORLD.guest) location.href = has ? '/' + Home.name : '/';
-  else if (has) openHome();
-  else makeOpen(openHome);
+  location.href = Home.name && Home.key ? '/' + Home.name : '/';
 };
+pEl('Info').onclick = guestSheet;
 pEl('Move').onclick = () => pEl('Go').classList.toggle('open');
 pEl('Out').onclick = openOutside;
 pEl('Bring').onclick = () => {

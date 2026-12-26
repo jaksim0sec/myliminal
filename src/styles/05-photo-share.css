@@ -176,8 +176,7 @@
   }
 }
 /* ---- 사진 고치기 ---- */
-#ed,
-#shr {
+#ed {
   position: fixed;
   inset: 0;
   z-index: 8;
@@ -189,8 +188,7 @@
   -webkit-user-select: none;
   overflow: hidden;
 }
-#ed.on,
-#shr.on {
+#ed.on {
   display: flex;
   flex-direction: column;
 }
@@ -428,163 +426,6 @@
 #edT .on {
   opacity: 1;
 }
-/* ---- 보내기 ---- */
-#shr {
-  background: #20262b;
-}
-#shrB {
-  position: absolute;
-  inset: -60px;
-  background: center/100% 100% no-repeat;
-  filter: blur(28px) brightness(0.62) saturate(1.15);
-}
-#shr > *:not(#shrB) {
-  position: relative;
-}
-#shrC {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-  touch-action: pan-x;
-  --h: min(calc(100dvh - 292px - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 660px, calc(68vw * 16/9));
-  padding: 0 calc(50vw - var(--h) * 9 / 32);
-  perspective: 1100px;
-}
-#shrC::-webkit-scrollbar {
-  display: none;
-}
-#shrC * {
-  touch-action: pan-x;
-}
-#shrC > div {
-  flex: none;
-  height: var(--h);
-  width: calc(var(--h) * 9 / 16);
-  scroll-snap-align: center;
-  overflow: visible;
-  transform: scale(0.9);
-  opacity: 0.55;
-  transition:
-    transform 0.35s cubic-bezier(0.2, 0.9, 0.25, 1),
-    opacity 0.3s;
-  cursor: pointer;
-}
-#shrC > div.on {
-  transform: none;
-  opacity: 1;
-}
-#shrC canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 26px;
-  background: none;
-  box-shadow: 0 22px 54px #0000005c;
-}
-#shrC > div.on canvas {
-  animation: sway 7s ease-in-out infinite;
-}
-@keyframes sway {
-  0%,
-  100% {
-    transform: perspective(900px) rotateY(-4.5deg) rotateX(1.6deg);
-  }
-  50% {
-    transform: perspective(900px) rotateY(4.5deg) rotateX(-1.2deg);
-  }
-}
-#shr.on #shrC {
-  animation: rise 0.55s cubic-bezier(0.16, 1.1, 0.3, 1);
-}
-@keyframes rise {
-  from {
-    transform: translateY(70px) scale(0.94);
-    opacity: 0;
-  }
-}
-#shrD {
-  display: flex;
-  justify-content: center;
-  gap: 6px;
-  height: 24px;
-  align-items: center;
-  flex: none;
-}
-#shrD i {
-  width: 6px;
-  height: 6px;
-  border-radius: 3px;
-  background: #ffffff66;
-  transition: 0.2s;
-}
-#shrD i.on {
-  width: 18px;
-  background: #fff;
-}
-#shrT {
-  display: flex;
-  justify-content: center;
-  gap: 4px;
-  flex: none;
-  padding: 6px 14px 14px;
-}
-#shrT div {
-  flex: 0 1 74px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  font: 620 12.5px/1 var(--ft);
-  letter-spacing: -0.02em;
-  cursor: pointer;
-  overflow: visible;
-  white-space: nowrap;
-}
-#shrT svg {
-  width: 27px;
-  height: 27px;
-  transition: transform 0.15s;
-}
-#shrT [data-k="ig"] svg,#shrT [data-k="kk"] svg,#shrT [data-k="dc"] svg {width:36px;height:36px;stroke:none}
-#shrT div:active svg {
-  transform: scale(0.85);
-}
-#shrGo {
-  flex: none;
-  align-self: center;
-  width: calc(100% - 32px);
-  max-width: 430px;
-  height: 56px;
-  border-radius: 28px;
-  background: #fff;
-  color: var(--ink);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font: 760 16.5px/1 var(--ft);
-  letter-spacing: -0.03em;
-  cursor: pointer;
-  transition: transform 0.15s;
-  box-shadow: 0 8px 26px #0003;
-}
-#shrGo:active {
-  transform: scale(0.97);
-}
-#shrN {
-  flex: none;
-  text-align: center;
-  font: 550 12px/1 var(--ft);
-  opacity: 0.72;
-  height: calc(26px + env(safe-area-inset-bottom));
-  padding-top: 9px;
-  box-sizing: border-box;
-}
 .still .bs {
   background: #1e2429;
   z-index: 9;
@@ -616,41 +457,6 @@
   #edT {
     grid-column: 2;
     grid-row: 5;
-  }
-  #shr.on {
-    display: grid;
-    grid-template-columns: 1fr 330px;
-    grid-template-rows: 58px 1fr auto 56px 26px;
-  }
-  #shr .ftop {
-    grid-column: 1/3;
-  }
-  #shrC {
-    grid-row: 2/6;
-    grid-column: 1;
-    --h: calc(100dvh - 84px);
-    padding: 0 calc((100vw - 330px) / 2 - var(--h) * 9 / 32);
-  }
-  #shrD {
-    display: none;
-  }
-  #shrT {
-    grid-column: 2;
-    grid-row: 3;
-  }
-  #shrGo {
-    grid-column: 2;
-    grid-row: 4;
-    justify-self: center;
-  }
-  #shrN {
-    grid-column: 2;
-    grid-row: 5;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  #shrC > div.on canvas {
-    animation: none;
   }
 }
 #navL #tbMail:not(.has) {

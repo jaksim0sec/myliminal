@@ -20,7 +20,7 @@ async function herePing() {
 }
 function hereFrame(dt) {
   if (!hereOn() || document.hidden || (Here.t -= dt) > 0) return;
-  Here.t = 40;
+  Here.t = 90;
   herePing();
 }
 addEventListener('pagehide', () => {

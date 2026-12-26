@@ -8,10 +8,7 @@ function makeOpen(next) {
   mk.classList.remove('k');
   mEl('Host').textContent = homeURL(true).replace(/[^/]*$/, '');
   mEl('Nick').value = Home.title;
-  mEl('N').value =
-    next && Shr.on
-      ? 'meadow-' + Array.from(crypto.getRandomValues(new Uint8Array(4)), v => v.toString(16).padStart(2, '0')).join('')
-      : '';
+  mEl('N').value = '';
   mEl('Err').textContent = '';
   openSheet('make');
 }
@@ -40,58 +37,49 @@ mEl('N')._key = e => {
 mEl('Nick')._key = e => {
   if (e.key === 'Enter' && !e.isComposing) mEl('N').focus();
 };
-mEl('Go').onclick = async () => {
-  const n = cleanName(mEl('N').value),
-    err = mEl('Err');
-  mEl('N').value = n;
-  if (n.length < 2) {
-    err.textContent = '주소를 알파벳이나 숫자로 두 글자 이상 써 주세요';
-    return;
-  }
-  if (NAME_NO.has(n)) {
-    err.textContent = '쓸 수 없는 주소예요';
-    return;
-  }
-  if (mk._busy) return;
-  mk._busy = true;
-  err.textContent = '';
+// 새 공간 만들기. 됐으면 null, 안 됐으면 보여 줄 말
+let making = false;
+async function makeWorld(name, nick) {
+  const n = cleanName(name);
+  if (n.length < 2) return '주소를 알파벳이나 숫자로 두 글자 이상 써 주세요';
+  if (NAME_NO.has(n)) return '쓸 수 없는 주소예요';
+  if (making) return '만드는 중이에요';
+  making = true;
   const key = makeKey();
   try {
     if (Net.on) {
-      try {
-        const r = await api('POST', 'w', { name: n, key: cleanKey(key) });
-        if (r.code === 409) {
-          err.textContent = '누가 이미 쓰고 있어요';
-          return;
-        }
-        if (!r.ok) {
-          err.textContent = '지금은 만들 수 없어요. 잠시 뒤에 다시 해 주세요';
-          return;
-        }
-      } catch (_) {
-        err.textContent = '인터넷 연결을 확인해 주세요';
-        return;
-      }
+      const r = await api('POST', 'w', { name: n, key: cleanKey(key) });
+      if (r.code === 409) return '누가 이미 쓰고 있어요';
+      if (!r.ok) return '지금은 만들 수 없어요. 잠시 뒤에 다시 해 주세요';
     }
+  } catch (_) {
+    return '인터넷 연결을 확인해 주세요';
   } finally {
-    mk._busy = false;
+    making = false;
   }
   Home.name = n;
   Home.key = key;
-  Home.title = [...mEl('Nick').value.trim()].slice(0, 16).join('') || Home.title;
+  Home.title = [...(nick || '').trim()].slice(0, 16).join('') || Home.title;
   homeSave();
   homesKeep(Home);
   if (Net.on) {
     Net.name = n;
     history.replaceState(null, '', '/' + n);
+    if (Face.used) jset(FACE_NEW, 1);
     for (const p of Props.list) if (p.meta.img) netPic(p.meta.img, picGet(p.meta.img));
     netPush();
   }
   if (document.activeElement) document.activeElement.blur();
-  mEl('Key').textContent = key;
+  return null;
+}
+mEl('Go').onclick = async () => {
+  const no = await makeWorld(mEl('N').value, mEl('Nick').value);
+  if (no !== null) {
+    mEl('Err').textContent = no;
+    return;
+  }
+  mEl('Key').textContent = Home.key;
   mk.classList.add('k');
-  if (!Home.cover) setTimeout(shotCover, 450);
-  if (Shr.on) mEl('Ok').textContent = '초대장으로 돌아가기';
 };
 mEl('Kc').onclick = () => copyText(Home.key, '열쇠를 복사했어요');
 mEl('Ks').onclick = () => keyImage().toBlob(b => saveBlob(b, '열쇠.png'));

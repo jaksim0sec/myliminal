@@ -3,7 +3,9 @@ const hEl = k => document.getElementById('h' + k);
 function openHome() {
   setEdit(false);
   homeUI();
+  pEl('Go').classList.remove('open');
   openSheet('home', () => {
+    if (WORLD.guest) return;
     homeSave();
     netDirty();
     mailApply();
@@ -12,9 +14,18 @@ function openHome() {
 }
 function homeUI() {
   const h = !!Home.name;
-  hEl('T').value = Home.title;
+  hEl('Hd').textContent = WORLD.guest ? '내 정령' : '스페이스 설정';
+  profUI();
+  hEl('T').value = WORLD.guest ? Home.title || '손님' : Home.title;
+  hEl('T').readOnly = !!WORLD.guest;
   hEl('D').value = Home.desc;
-  hEl('Url').textContent = h ? homeURL(true) : '아직 주소가 없어요';
+  hEl('Url').textContent = WORLD.guest
+    ? h
+      ? '/' + Home.name
+      : '이 기기에 저장돼요'
+    : h
+      ? homeURL(true)
+      : '아직 주소가 없어요';
   hEl('Addr').textContent = h ? '/' + Home.name : '만들기';
   hEl('Krow').style.display = hEl('Bye').style.display = h ? '' : 'none';
   hEl('Seen').style.display = Net.on && h ? '' : 'none';
@@ -22,7 +33,7 @@ function homeUI() {
   hEl('Mail').textContent = Mail.list.length ? (unread() ? '새 편지 ' + unread() : Mail.list.length + '통') : '없음';
   hEl('Idx').classList.toggle('on', Home.index);
   hEl('Bell').classList.toggle('on', Home.bell);
-  avaUI();
+  WORLD.guest || avaUI();
 }
 for (const [k, f, mx] of [
   ['T', 'title', 16],

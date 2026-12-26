@@ -27,7 +27,7 @@ function spotSave() {
   try {
     localStorage.setItem(SPOT_KEY, s);
   } catch (_) {}
-  netDirty();
+  netSpot();
 }
 function spotFrame(dt) {
   if ((spotT -= dt) < 0) {

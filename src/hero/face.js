@@ -87,6 +87,7 @@ function faceFrame(dt) {
 function faceSave() {
   Face.saveT = 0;
   if (WORLD.preview) return;
+  jset(FACE_NEW, 1);
   netDirty();
   try {
     if (Face.used) localStorage.setItem('meadow-face-v1', faceCv.toDataURL('image/webp', 0.86));

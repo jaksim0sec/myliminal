@@ -47,7 +47,7 @@ function visitFrame() {
 }
 // 오른쪽 위 내 얼굴. 손님일 때는 avaShot이 손님 얼굴을, 내 공간에서는 avaUI가 내 얼굴을 넣어 줌
 function visitMe(u) {
-  for (const el of [gstA, document.getElementById('pfAva')]) {
+  for (const el of WORLD.guest ? [gstA, document.getElementById('hAva')] : [gstA]) {
     el.style.backgroundImage = u ? `url(${u})` : '';
     el.classList.toggle('pic', !!u);
   }

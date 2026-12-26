@@ -1,11 +1,9 @@
-// 보내기. 화면 전체가 내 공간으로 만든 카드 한 장. 옆으로 넘기면 다른 모양
-//   사진 한 장(찍은 것 또는 지금 장면) + 필터 → 카드 세 가지(가득·인화지·영화 한 장면) → 보내기
-//   카카오 앱 키가 있으면(<meta name="kk">) 카톡 공유 창을 바로 염
-const Shr = { on: false, tall: null, wide: null, own: null, e: PF0(), i: 0, cards: [], at: 0 },
-  shr = document.getElementById('shr'),
-  shrC = document.getElementById('shrC'),
-  touchDev = matchMedia('(pointer:coarse)').matches;
-const shareURL = () => homeURL() + (!Shr.photo && Shr.intent && Shr.intent !== 'visit' ? '#' + Shr.intent : ''),
+// 공유. 다른 창들과 같은 유리 시트 하나: 미리보기 한 장 + 보낼 곳. 누르면 바로 보내짐
+//   내 공간: 제목을 고칠 수 있고 사진을 새로 찍을 수 있음. 주소가 없으면 그 자리에서 정함
+//   남의 공간: 그 공간의 이름과 사진만 보여 주고 바로 보냄
+const Shr = { src: null, e: null, wide: null, line: '' },
+  shrEl = k => document.getElementById('shr' + k);
+const shareURL = () => homeURL(),
   shareTitle = () => spaceName(),
   shareDesc = () => (WORLD.guest ? Net.world && Net.world.desc : Home.desc) || '',
   hasAddr = () => !!(Net.name || Home.name);
@@ -40,307 +38,139 @@ function scenicShot(w, h) {
     frame(t0 * 1000 + 1);
   }
 }
-const inviteText = document.getElementById('inviteText');
-const invitePresets = {
-  mail: '제 우체통을 채워주세요 📮',
-  stone: '제 돌탑에 돌 하나 얹고 가세요 🪨',
-  visit: '제 들판에 놀러 오세요 🌿',
-};
-const inviteLine = () => inviteText.value.trim() || invitePresets[Shr.intent];
-const inviteCopy = () => inviteLine() + '\n' + shareURL();
-function chooseInvite(k) {
-  Shr.intent = k;
-  inviteText.value = invitePresets[k];
-  for (const b of document.querySelectorAll('[data-invite]')) b.setAttribute('aria-pressed', String(b.dataset.invite === k));
-  shrUI();
-}
-for (const b of document.querySelectorAll('[data-invite]')) b.onclick = () => chooseInvite(b.dataset.invite);
-function sendMode(photo) {
-  Shr.photo = photo;
-  shr.classList.toggle('photo', photo);
-  document.getElementById('toText').setAttribute('aria-pressed', String(!photo));
-  document.getElementById('toImage').setAttribute('aria-pressed', String(photo));
-  if (photo && !Shr.built) {
-    if (!Shr.tall) {
-      Shr.tall = scenicShot(1080, 1920);
-      Shr.wide = scenicShot(1600, 1000);
-    }
-    shrBuild();
-    Shr.built = true;
-    shrC.scrollLeft = 0;
-  }
-  shrUI();
-}
-document.getElementById('toText').onclick = () => sendMode(false);
-document.getElementById('toImage').onclick = () => sendMode(true);
-async function sendInvite() {
-  if (await nativeShare({ title: shareTitle(), text: inviteLine(), url: shareURL() })) return;
-  await copyText(inviteCopy(), '초대 문구와 링크를 복사했어요');
-}
-function arriveInvite() {
-  const k = location.hash.slice(1);
-  if (!WORLD.guest || WORLD.preview || Net.missing || !Net.world || !['mail', 'stone'].includes(k)) return;
-  const bar = document.getElementById('inviteAction'),
-    btn = document.getElementById('acceptInvite');
-  const hide = () => {
-    bar.hidden = true;
-    history.replaceState(null, '', location.pathname + location.search);
-  };
-  document.getElementById('hideInvite').onclick = hide;
-  btn.textContent = k === 'mail' ? '📮 편지 쓰기' : Cairn.mine ? '오늘은 돌을 얹었어요' : '🪨 돌 하나 얹기';
-  btn.onclick = () => {
-    hide();
-    visitSettle();
-    if (k === 'mail') penOpen();
-    else if (!Cairn.mine) cairnPut();
-    else toast('오늘은 이미 돌을 얹었어요');
-  };
-  bar.hidden = false;
-}
+// o = {src, e}: 카메라로 찍어 온 사진과 필터. 없으면 지금 풍경
 function shareOpen(o) {
   setEdit(false);
   if (panelOpen) setPanel(false);
-  closeSheet();
-  Shr.line = sceneLine();
-  if (o && o.src) {
-    Shr.tall = Shr.wide = Shr.own = o.src;
-    Shr.e = o.e;
-  } else {
-    Shr.own = null;
-    Shr.tall = Shr.wide = null;
-    Shr.e = PF0();
-  }
-  Shr.on = true;
-  Shr.i = 0;
-  document.body.classList.add('still');
-  shr.classList.remove('on');
-  void shr.offsetWidth;
-  shr.classList.add('on');
-  Shr.built = false;
-  const stone = Props.list.some(p => p.type === 'cairn');
-  document.querySelector('[data-invite=stone]').hidden = !stone;
-  chooseInvite(WORLD.guest ? 'visit' : 'mail');
-  sendMode(!!o?.src);
-}
-function shareClose() {
-  if (!Shr.on) return;
-  Shr.on = false;
-  Shr.files = null;
-  shr.classList.remove('on');
-  document.body.classList.toggle('still', still());
-  Shr.tall = Shr.wide = Shr.own = null;
-  PF.src = null;
   if (Cam.on) setCam(false);
+  closeSheet();
+  Shr.src = (o && o.src) || null;
+  Shr.e = (o && o.e) || null;
+  Shr.line = sceneLine();
+  const mine = !WORLD.guest,
+    k = shrEl('V'),
+    q = k.getContext('2d');
+  Shr.wide = null;
+  if (Shr.src || mine || !(Net.world && Net.world.cover)) {
+    Shr.wide = Shr.src ? pfDraw(Shr.src, pfMix(Shr.e), COVER_W, COVER_H, 0.58) : scenicShot(COVER_W, COVER_H);
+    q.drawImage(Shr.wide, 0, 0, k.width, k.height);
+  } else {
+    // 남의 공간은 주인이 고른 사진 그대로
+    const im = new Image();
+    im.onload = () => q.drawImage(im, 0, 0, k.width, k.height);
+    im.src = `/og/${encodeURIComponent(Net.name)}.jpg?v=${Net.world.cover}`;
+  }
+  shrEl('N').value = 'field-' + (1000 + Math.floor(Math.random() * 9000));
+  shrEl('E').textContent = '';
+  shareUI();
+  openSheet('shr', () => {
+    if (mine) {
+      homeSave();
+      netDirty();
+    }
+  });
 }
 function shareUI() {
-  if (Shr.on) shrUI();
+  const mine = !WORLD.guest,
+    has = hasAddr(),
+    s = document.getElementById('shr');
+  s.classList.toggle('mine', mine);
+  s.classList.toggle('new', !has);
+  s.classList.toggle('shot', !!Shr.src);
+  shrEl('H').textContent = mine ? '내 공간 공유' : '이 공간 공유';
+  const t = shrEl('Ti');
+  t.readOnly = !mine;
+  t.value = mine ? Home.title : shareTitle();
+  shrEl('D').textContent = shareDesc() || Shr.line;
+  shrEl('U').textContent = has ? homeURL(true) : '';
+  shrEl('P').textContent = homeURL(true).replace(/[^/]*$/, '');
 }
-function shrUI() {
-  document.getElementById('inviteURL').textContent = hasAddr()
-    ? shareURL().replace(/^https?:\/\//, '')
-    : '보낼 때 초대 링크가 만들어져요';
-  document.getElementById('shrGo').textContent = !hasAddr()
-    ? '초대 링크 만들기'
-    : Shr.photo
-      ? navigator.share
-        ? '사진 보내기'
-        : '사진 저장하고 링크 복사'
-      : navigator.share
-        ? '초대장 보내기'
-        : '초대 문구와 링크 복사';
-  document.getElementById('shrN').textContent = !Net.on
-    ? '파일로 열어서 링크는 아직 안 열려요'
-    : !hasAddr()
-      ? '처음 한 번만 주소를 만들면 돼요'
-      : Shr.photo
-        ? '옆으로 밀어서 사진을 고르세요'
-        : '문구를 눌러 직접 바꿀 수 있어요';
-  [...document.querySelectorAll('#shrD i')].forEach((d, i) => d.classList.toggle('on', i === Shr.i));
-  [...shrC.children].forEach((d, i) => d.classList.toggle('on', i === Shr.i));
-}
-// ---------- 카드 세 가지 (1080×1920) ----------
-const FNT = 'Pretendard,system-ui,sans-serif',
-  txt = (q, t, x, y, s, w, col, al, mx) => {
-    q.font = `${w} ${s}px ${FNT}`;
-    q.fillStyle = col;
-    q.textAlign = al || 'left';
-    q.fillText(t, x, y, mx || 912);
-  };
-// 이름이 길면 글자를 줄임
-const fitS = (q, t, s, w, mx) => {
-  q.font = `${w} ${s}px ${FNT}`;
-  const m = q.measureText(t).width;
-  return m > mx ? (s * mx) / m : s;
+shrEl('Ti').addEventListener('input', e => {
+  if (WORLD.guest) return;
+  Home.title = [...e.target.value].slice(0, 16).join('');
+  navFrame();
+});
+shrEl('Ti')._key = e => {
+  if (e.key === 'Enter' && !e.isComposing) e.target.blur();
 };
-const CARDS = [
-  function full(q, e) {
-    q.drawImage(pfDraw(Shr.tall, e, 1080, 1920), 0, 0);
-    const G = q.createLinearGradient(0, 1240, 0, 1920);
-    G.addColorStop(0, '#0000');
-    G.addColorStop(0.55, '#0004');
-    G.addColorStop(1, '#0008');
-    q.fillStyle = G;
-    q.fillRect(0, 1240, 1080, 680);
-    const s = fitS(q, shareTitle(), 118, 780, 900);
-    txt(q, Shr.line, 90, 1640 - s * 1.12, 37, 560, '#ffffffd9');
-    txt(q, shareTitle(), 84, 1640, s, 780, '#fff');
-    const d = shareDesc();
-    if (d) txt(q, d, 90, 1708, 40, 500, '#ffffffe0');
-    if (hasAddr()) txt(q, homeURL(true), 90, d ? 1790 : 1722, 38, 650, '#fff');
-  },
-  function print(q, e) {
-    q.fillStyle = '#ece8df';
-    q.fillRect(0, 0, 1080, 1920);
-    const G = q.createRadialGradient(540, 760, 200, 540, 900, 1250);
-    G.addColorStop(0, '#fff9');
-    G.addColorStop(1, '#cfc8ba55');
-    q.fillStyle = G;
-    q.fillRect(0, 0, 1080, 1920);
-    const x = 110,
-      y = 230,
-      w = 860,
-      m = 44,
-      pw = w - m * 2,
-      ph = 1030,
-      h = ph + m + 248;
-    q.save();
-    q.shadowColor = '#4a40303d';
-    q.shadowBlur = 70;
-    q.shadowOffsetY = 34;
-    q.fillStyle = '#fdfcf9';
-    q.fillRect(x, y, w, h);
-    q.restore();
-    q.drawImage(pfDraw(Shr.tall, e, pw, ph, 0.62), x + m, y + m);
-    q.strokeStyle = '#0000001c';
-    q.lineWidth = 2;
-    q.strokeRect(x + m, y + m, pw, ph);
-    const D = new Date(),
-      st = `'${String(D.getFullYear()).slice(2)} ${D.getMonth() + 1} ${D.getDate()}`;
-    q.save();
-    q.shadowColor = '#5a1a00cc';
-    q.shadowBlur = 9;
-    q.font = '600 40px ui-monospace,Menlo,Consolas,monospace';
-    q.textAlign = 'right';
-    q.fillStyle = '#ffa347';
-    q.fillText(st, x + w - m - 30, y + m + ph - 34);
-    q.restore();
-    const s = fitS(q, shareTitle(), 78, 740, pw);
-    txt(q, shareTitle(), x + m, y + m + ph + 110, s, 740, '#26282a');
-    txt(q, Shr.line, x + m, y + m + ph + 176, 34, 520, '#7c7a74');
-    if (hasAddr()) txt(q, homeURL(true), 540, 1748, 40, 650, '#4b4a46', 'center');
-  },
-  function film(q, e) {
-    const k = document.createElement('canvas');
-    k.width = 30;
-    k.height = 54;
-    const z = k.getContext('2d');
-    z.imageSmoothingQuality = 'high';
-    z.drawImage(pfDraw(Shr.wide, e, 120, 216), 0, 0, 30, 54);
-    const m = document.createElement('canvas');
-    m.width = 216;
-    m.height = 384;
-    const y0 = m.getContext('2d');
-    y0.imageSmoothingQuality = 'high';
-    y0.drawImage(k, 0, 0, 216, 384);
-    q.save();
-    q.imageSmoothingQuality = 'high';
-    q.drawImage(m, -60, -100, 1200, 2120);
-    q.restore();
-    q.fillStyle = '#0a0d1199';
-    q.fillRect(0, 0, 1080, 1920);
-    const h = 608,
-      y = 640;
-    q.save();
-    q.shadowColor = '#0008';
-    q.shadowBlur = 60;
-    q.shadowOffsetY = 20;
-    q.fillStyle = '#000';
-    q.fillRect(0, y, 1080, h);
-    q.restore();
-    q.drawImage(pfDraw(Shr.wide, e, 1080, h, 0.56), 0, y);
-    const s = fitS(q, shareTitle(), 104, 760, 900);
-    txt(q, shareTitle(), 540, y - 92, s, 760, '#fff', 'center');
-    txt(q, Shr.line, 540, y + h + 96, 37, 520, '#ffffffd0', 'center');
-    const d = shareDesc();
-    if (d) txt(q, d, 540, y + h + 158, 40, 560, '#fff', 'center');
-    if (hasAddr()) txt(q, homeURL(true), 540, 1748, 40, 650, '#fffffff0', 'center');
-  },
-];
-function shrBuild() {
-  if (!shrC.children.length)
-    CARDS.forEach((_, i) => {
-      const d = document.createElement('div'),
-        k = document.createElement('canvas');
-      k.width = 1080;
-      k.height = 1920;
-      d.appendChild(k);
-      d.onclick = () => shrC.scrollTo({ left: d.offsetLeft - (shrC.clientWidth - d.offsetWidth) / 2, behavior: 'smooth' });
-      shrC.appendChild(d);
-      Shr.cards.push(k);
-    });
-  shrDraw();
-}
-function shrDraw() {
-  const files = (Shr.files = []);
-  const e = pfMix(Shr.e);
-  CARDS.forEach((f, i) => {
-    const q = Shr.cards[i].getContext('2d');
-    q.setTransform(1, 0, 0, 1, 0, 0);
-    q.globalAlpha = 1;
-    f(q, e);
-    if (hasAddr() && navigator.share)
-      Shr.cards[i].toBlob(
-        b => {
-          if (b) files[i] = new File([b], (Net.name || Home.name || 'space') + '.jpg', { type: 'image/jpeg' });
-        },
-        'image/jpeg',
-        0.93,
-      );
-  });
-  const b = document.createElement('canvas');
-  b.width = 24;
-  b.height = 52;
-  b.getContext('2d').drawImage(pfDraw(Shr.tall, e, 48, 104), 0, 0, 24, 52);
-  document.getElementById('shrB').style.backgroundImage = `url(${b.toDataURL()})`;
-}
-shrC.addEventListener(
-  'scroll',
-  () => {
-    const w = shrC.children[0] ? shrC.children[1].offsetLeft - shrC.children[0].offsetLeft : 1,
-      i = clamp(Math.round(shrC.scrollLeft / w), 0, CARDS.length - 1);
-    if (i !== Shr.i) {
-      Shr.i = i;
-      shrUI();
-    }
-  },
-  { passive: true },
-);
-// 보내는 사진이 링크 미리보기에도 그대로 쓰임 (주인일 때만)
+shrEl('N').addEventListener('input', e => {
+  const v0 = e.target.value,
+    q = cleanName(v0);
+  shrEl('E').textContent = /[^\x00-\x7f]/.test(v0) ? '주소는 알파벳과 숫자만 돼요' : '';
+  if (q !== v0 && !e.isComposing) e.target.value = q;
+});
+shrEl('N')._key = e => {
+  if (e.key === 'Enter' && !e.isComposing) shrEl('Mk').click();
+};
+// 첫 공유: 주소를 정하면 같은 자리가 보낼 곳으로 바뀜. 열쇠는 막아서지 않고 아래에 한 줄로 알려 줌
+shrEl('Mk').onclick = async () => {
+  const no = await makeWorld(shrEl('N').value, Home.title);
+  if (no !== null) {
+    shrEl('E').textContent = no;
+    return;
+  }
+  coverNow();
+  shareUI();
+};
+shrEl('K').onclick = () => keyOpen(() => shareOpen(Shr.src ? { src: Shr.src, e: Shr.e } : null));
+shrEl('X').onclick = () => closeSheet();
+shrEl('Cam').onclick = () => {
+  closeSheet();
+  setCam(true);
+};
+// ---------- 링크 미리보기 사진 ----------
+//   꾸민 것이 바뀌었거나 사진을 새로 찍었을 때만 다시 올림. 보통 30~40KB
+const COVER_W = 800,
+  COVER_H = 420,
+  COVER_KEY = 'meadow-cover-sig';
+const coverSig = () => {
+  let h = 5381;
+  for (const ch of JSON.stringify(Props.dump()) + Space.ground) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0;
+  return h + ':' + Home.name;
+};
 function coverNow() {
-  if (WORLD.guest || !Shr.on) return;
+  if (WORLD.guest || !hasAddr() || !Shr.wide) return;
+  const sig = coverSig();
+  if (!Shr.src && Home.cover && jget(COVER_KEY, '') === sig) return;
+  jset(COVER_KEY, sig);
   const k = document.createElement('canvas');
-  k.width = 1200;
-  k.height = 630;
-  k.getContext('2d').drawImage(pfDraw(Shr.wide, pfMix(Shr.e), 1200, 630, 0.58), 0, 0);
-  coverPut(k);
-}
-function coverPut(k) {
+  k.width = COVER_W;
+  k.height = COVER_H;
+  k.getContext('2d').drawImage(Shr.wide, 0, 0, COVER_W, COVER_H);
   const id = picId();
-  picPut(id, k.toDataURL('image/jpeg', 0.86));
   Home.cover = id;
   homeSave();
-  netDirty();
+  // 링크를 받은 쪽이 바로 열어 볼 수 있으니 사진과 공간을 기다리지 않고 이어서 올림
+  Promise.resolve(picPut(id, k.toDataURL('image/jpeg', 0.76))).then(() => netPush());
 }
-function shotCover() {
-  coverPut(scenicShot(1200, 630));
+// ---------- 스토리용 세로 사진 (1080×1920) ----------
+const FNT = 'Pretendard,system-ui,sans-serif';
+function storyCard() {
+  const k = document.createElement('canvas'),
+    q = k.getContext('2d');
+  k.width = 1080;
+  k.height = 1920;
+  q.drawImage(Shr.src ? pfDraw(Shr.src, pfMix(Shr.e), 1080, 1920) : scenicShot(1080, 1920), 0, 0);
+  const G = q.createLinearGradient(0, 1300, 0, 1920);
+  G.addColorStop(0, '#0000');
+  G.addColorStop(1, '#0008');
+  q.fillStyle = G;
+  q.fillRect(0, 1300, 1080, 620);
+  q.fillStyle = '#fff';
+  let s = 96;
+  q.font = `780 ${s}px ${FNT}`;
+  s = Math.min(s, (s * 900) / q.measureText(shareTitle()).width);
+  q.font = `780 ${s}px ${FNT}`;
+  q.fillText(shareTitle(), 84, 1690);
+  q.font = `600 38px ${FNT}`;
+  q.fillText(hasAddr() ? homeURL(true) : Shr.line, 88, 1764, 900);
+  return k;
 }
-// ---------- 보내기 ----------
 const cardFile = async () => {
-  if (Shr.files?.[Shr.i]) return Shr.files[Shr.i];
-  const k = Shr.cards[Shr.i],
-    b = await new Promise(r => k.toBlob(r, 'image/jpeg', 0.93));
+  const b = await new Promise(r => storyCard().toBlob(r, 'image/jpeg', 0.92));
   return new File([b], (Net.name || Home.name || 'space') + '.jpg', { type: 'image/jpeg' });
 };
+// ---------- 보내기 ----------
 const nativeShare = async d => {
   if (!navigator.share) return false;
   try {
@@ -351,40 +181,24 @@ const nativeShare = async d => {
   }
 };
 const canFile = f => !!navigator.share && !!navigator.canShare?.({ files: [f] });
+const linkShare = () => nativeShare({ title: shareTitle(), url: shareURL() });
 const SHARE = {
-  async go() {
-    if (!Shr.photo) return sendInvite();
-    const f = await cardFile();
-    if (canFile(f)) {
-      copyText(shareURL());
-      if (await nativeShare({ files: [f], text: shareURL() })) return;
-    }
-    if (!canFile(f) && navigator.share && (await nativeShare({ title: shareTitle(), url: shareURL() }))) return;
-    saveBlob(f, f.name);
-    copyText(shareURL(), '카드를 저장하고 링크를 복사했어요');
-  },
-  async ig() {
-    const f = await cardFile();
-    copyText(shareURL());
-    if (canFile(f) && (await nativeShare({ files: [f] }))) {
-      toast('링크도 복사해 뒀어요. 스토리의 링크 스티커에 붙여넣어요');
-      return;
-    }
-    saveBlob(f, f.name);
-    toast('카드를 저장하고 링크를 복사했어요');
-  },
   async kk() {
     const K = document.querySelector('meta[name=kk]') ? await kakaoReady() : null;
-    if (K) {
+    if (K)
       try {
-        const link = { mobileWebUrl: shareURL(), webUrl: shareURL() },
-          n = Net.name || Home.name;
+        const link = { mobileWebUrl: shareURL(), webUrl: shareURL() };
         K.Share.sendDefault({
           objectType: 'feed',
           content: {
             title: shareTitle(),
-            description: Shr.photo ? shareDesc() || Shr.line : inviteLine(),
-            imageUrl: location.origin + '/og/' + encodeURIComponent(n) + '.jpg?v=' + (Home.cover || ''),
+            description: shareDesc() || Shr.line,
+            imageUrl:
+              location.origin +
+              '/og/' +
+              encodeURIComponent(Net.name || Home.name) +
+              '.jpg?v=' +
+              ((WORLD.guest ? Net.world && Net.world.cover : Home.cover) || ''),
             link,
           },
           buttons: [{ title: '들어가 보기', link }],
@@ -393,58 +207,39 @@ const SHARE = {
       } catch (e) {
         console.warn(e);
       }
-    }
-    if (!Shr.photo) return sendInvite();
-    if (navigator.share && (await nativeShare({ title: shareTitle(), url: shareURL() }))) return;
-    copyText(shareURL(), '링크를 복사했어요. 카톡 채팅창에 붙여넣어요');
+    if (touchDev && (await linkShare())) return;
+    copyText(shareURL(), '링크를 복사했어요. 채팅창에 붙여 넣어요');
   },
-  copy() {
-    return copyText(inviteCopy(), '초대 문구와 링크를 복사했어요');
+  async ig() {
+    const f = await cardFile();
+    copyText(shareURL());
+    if (touchDev && canFile(f) && (await nativeShare({ files: [f] }))) {
+      toast('링크도 복사해 뒀어요. 스토리의 링크 스티커에 붙여 넣어요');
+      return;
+    }
+    saveBlob(f, f.name);
+    toast('사진을 저장하고 링크를 복사했어요');
   },
   async dc() {
-    if (!Shr.photo) return sendInvite();
-    if (navigator.share && (await nativeShare({ title: shareTitle(), text: shareURL() }))) return;
-    await copyText(shareURL());
-    toast(
-      '링크를 복사했어요. 채팅창에 붙여넣어요',
-      () => open('https://discord.com/channels/@me', '_blank', 'noopener'),
-      '디스코드 열기',
-    );
+    if (touchDev && (await linkShare())) return;
+    copyText(shareURL(), '링크를 복사했어요. 채팅창에 붙여 넣어요');
   },
-  ln() {
-    copyText(shareURL(), '링크를 복사했어요');
-  },
+  ln: () => copyText(shareURL(), '링크를 복사했어요'),
   async sv() {
     const f = await cardFile();
     saveBlob(f, f.name);
-    toast('카드를 저장했어요');
+    toast('사진을 저장했어요');
   },
 };
-// 주소가 아직 없으면 주소부터 정하고 그대로 이어짐. 카드 저장만은 주소 없이도 됨
+const touchDev = matchMedia('(pointer:coarse)').matches;
 for (const b of document.querySelectorAll('#shr [data-k]'))
   b.onclick = () => {
     const k = b.dataset.k;
-    if (k !== 'sv' && !hasAddr()) {
-      makeOpen(() => {
-        if (Shr.built) shrDraw();
-        shrUI();
-      });
-      return;
-    }
-    if (Shr.photo && k !== 'sv') coverNow();
+    if (k !== 'sv') coverNow();
     Promise.resolve(SHARE[k]()).catch(() => toast('공유하지 못했어요. 링크를 복사해 주세요'));
   };
-document.getElementById('shrX').onclick = shareClose;
-document.getElementById('shrF').onclick = () => edOpen(Shr.own || Shr.tall, 'share', Shr.e);
-document.getElementById('shrP').onclick = () => {
-  shareClose();
-  setCam(true);
-};
-addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || Sheets.id) return;
-  if (Ed.on) edClose();
-  else shareClose();
-});
+gripClose(document.querySelector('#shr .grip'), document.getElementById('shr'), () => closeSheet());
+document.getElementById('tbShare').onclick = () => shareOpen();
 let kkP = null;
 function kakaoReady() {
   const m = document.querySelector('meta[name="kk"]');
@@ -469,4 +264,24 @@ function kakaoReady() {
     }));
 }
 if (Net.on) setTimeout(kakaoReady, 6000);
-document.getElementById('tbShare').onclick = () => shareOpen();
+// 예전에 보낸 초대 링크(#mail, #stone)로 들어온 손님에게 바로 할 수 있는 단추
+function arriveInvite() {
+  const k = location.hash.slice(1);
+  if (!WORLD.guest || WORLD.preview || Net.missing || !Net.world || !['mail', 'stone'].includes(k)) return;
+  const bar = document.getElementById('inviteAction'),
+    btn = document.getElementById('acceptInvite');
+  const hide = () => {
+    bar.hidden = true;
+    history.replaceState(null, '', location.pathname + location.search);
+  };
+  document.getElementById('hideInvite').onclick = hide;
+  btn.textContent = k === 'mail' ? '편지 쓰기' : Cairn.mine ? '오늘은 돌을 얹었어요' : '돌 하나 얹기';
+  btn.onclick = () => {
+    hide();
+    visitSettle();
+    if (k === 'mail') penOpen();
+    else if (!Cairn.mine) cairnPut();
+    else toast('오늘은 이미 돌을 얹었어요');
+  };
+  bar.hidden = false;
+}

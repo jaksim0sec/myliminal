@@ -158,56 +158,6 @@
       {{icon crosshair}}
     </div>
   </div>
-  <div id="prof" data-glass="28" data-gx="1.8,-.42">
-    <div class="who">
-      <div class="ava" id="pfAva">{{icon smiley}}</div>
-      <div><b id="pfN"></b><span id="pfU"></span></div>
-    </div>
-    <div class="gp" id="pfBring">
-      <div class="rw" role="button">
-        <i class="ri">{{icon key}}</i>
-        <div>이 공간 이어서 쓰기<small id="pfBringT"></small></div>
-        {{icon caret-right}}
-      </div>
-    </div>
-    <div class="gp">
-      <div class="rw" id="pfDress" role="button">
-        <i class="ri">{{icon smiley}}</i>
-        <div>정령 꾸미기</div>
-        {{icon caret-right}}
-      </div>
-      <div class="rw" id="pfHome" role="button">
-        <i class="ri">{{icon house}}</i>
-        <div id="pfHomeT">내 공간</div>
-        {{icon caret-right}}
-      </div>
-    </div>
-    <div class="gp">
-      <div class="rw" id="pfMove" role="button">
-        <i class="ri">{{icon door-open}}</i>
-        <div>다른 공간으로 가기</div>
-        {{icon caret-right}}
-      </div>
-      <div id="pfGo">
-        <div id="pfL"></div>
-        <div class="fld">
-          <input type="text" id="pfA" placeholder="주소 /name" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" enterkeyhint="go" aria-label="공간 주소" />
-        </div>
-        <div class="fld">
-          <input type="text" id="pfK" maxlength="16" placeholder="열쇠 (내 공간일 때만)" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" aria-label="열쇠" />
-        </div>
-        <div id="pfE"></div>
-        <div class="bt w" id="pfGoB" role="button">가기</div>
-      </div>
-    </div>
-    <div class="gp" id="pfOut">
-      <div class="rw" role="button">
-        <i class="ri">{{icon arrow-square-out}}</i>
-        <div>브라우저로 이어 가기<small id="pfOutT"></small></div>
-        {{icon caret-right}}
-      </div>
-    </div>
-  </div>
   <div id="tools" data-glass="25">
     <div class="tbi" id="tbEdit" role="button" title="꾸미기" aria-label="꾸미기">{{icon paint-brush}}</div>
     <div class="tbi" id="gstS" role="button" title="이 공간 알려 주기" aria-label="이 공간 알려 주기">{{icon export}}</div>
@@ -233,7 +183,7 @@
   <div id="home" class="bs" data-glass="30" data-gx="1.8,-.36">
     <div class="grip"><i></i></div>
     <div class="hdr">
-      <b>스페이스 설정</b>
+      <b id="hHd">스페이스 설정</b>
       <div class="ib" id="hX" role="button" aria-label="닫기">{{icon x}}</div>
     </div>
     <div id="hB">
@@ -252,7 +202,21 @@
         </div>
         <div id="hDress" role="button">정령 꾸미기</div>
       </div>
-      <div class="gp">
+      <div class="gp" id="pfBring">
+        <div class="rw" role="button">
+          <i class="ri">{{icon key}}</i>
+          <div>이 공간 이어서 쓰기<small id="pfBringT"></small></div>
+          {{icon caret-right}}
+        </div>
+      </div>
+      <div class="gp gw">
+        <div class="rw" id="pfHome" role="button">
+          <i class="ri">{{icon house}}</i>
+          <div id="pfHomeT"></div>
+          {{icon caret-right}}
+        </div>
+      </div>
+      <div class="gp ow">
         <div class="rw">
           <i class="ri">{{icon text-align-left}}</i
           ><input type="text" id="hD" maxlength="70" placeholder="한 줄 소개" autocomplete="off" enterkeyhint="done" />
@@ -269,6 +233,34 @@
         </div>
       </div>
       <div class="gp">
+        <div class="rw" id="pfMove" role="button">
+          <i class="ri">{{icon door-open}}</i>
+          <div>다른 공간으로 가기</div>
+          {{icon caret-right}}
+        </div>
+        <div id="pfGo">
+          <div id="pfL"></div>
+          <div class="fld">
+            <input type="text" id="pfA" placeholder="주소 /name" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" enterkeyhint="go" aria-label="공간 주소" />
+          </div>
+          <div class="fld">
+            <input type="text" id="pfK" maxlength="16" placeholder="열쇠 (내 공간일 때만)" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" aria-label="열쇠" />
+          </div>
+          <div id="pfE"></div>
+          <div class="bt w" id="pfGoB" role="button">가기</div>
+        </div>
+        <div class="rw gw" id="pfInfo" role="button">
+          <i class="ri">{{icon flag}}</i>
+          <div>이 공간 소개 · 신고</div>
+          {{icon caret-right}}
+        </div>
+        <div class="rw" id="pfOut" role="button">
+          <i class="ri">{{icon arrow-square-out}}</i>
+          <div>브라우저로 이어 가기<small id="pfOutT"></small></div>
+          {{icon caret-right}}
+        </div>
+      </div>
+      <div class="gp ow">
         <div class="rw" role="button">
           <i class="ri">{{icon envelope-simple}}</i>
           <div>편지함</div>
@@ -285,7 +277,7 @@
           <i class="swi"></i>
         </div>
       </div>
-      <div class="gp">
+      <div class="gp ow">
         <div class="rw" id="hSeen">
           <i class="ri">{{icon user}}</i>
           <div>다녀간 사람</div>
@@ -355,34 +347,43 @@
     <div id="coachR"></div>
   </div>
   <div id="inviteAction" hidden><button id="acceptInvite"></button><button id="hideInvite" aria-label="닫기">{{icon x}}</button></div>
-  <div id="shr">
-    <div id="shrB"></div>
-    <div class="ftop">
-      <div class="fx" id="shrX" role="button" aria-label="닫기">{{icon x}}</div>
-      <div class="sp"></div>
-      <div class="fpill" id="shrP" role="button">{{icon camera}}새로 찍기</div>
-      <div class="fpill" id="shrF" role="button">{{icon magic-wand}}필터</div>
+  <div id="shr" class="bs" data-glass="30" data-gx="1.8,-.36">
+    <div class="grip"><i></i></div>
+    <div class="hdr">
+      <b id="shrH"></b>
+      <div class="ib" id="shrX" role="button" aria-label="닫기">{{icon x}}</div>
     </div>
-    <div id="sendMode"><button id="toText">초대장</button><button id="toImage">사진 카드</button></div>
-    <div id="inviteBody">
-      <div id="invitePaper">
-        <div class="postmark"><span>MyLiminal</span><i>{{icon envelope-simple}}</i></div>
-        <textarea id="inviteText" rows="2" maxlength="90" placeholder="초대 문구를 써 주세요" aria-label="초대 문구"></textarea>
-        <div id="inviteURL"></div>
+    <div class="card">
+      <canvas id="shrV" width="800" height="420"></canvas>
+      <div class="fpill" id="shrCam" role="button">{{icon camera}}새로 찍기</div>
+      <div class="cap2">
+        <input type="text" id="shrTi" maxlength="16" placeholder="공간 이름 짓기" autocomplete="off" enterkeyhint="done" aria-label="공간 이름" />
+        <div id="shrD"></div>
+        <div id="shrU"></div>
       </div>
-      <div id="invitePick"><button data-invite="mail">편지 받기</button><button data-invite="stone">돌쌓기</button><button data-invite="visit">놀러 오기</button></div>
     </div>
-    <div id="shrC"></div>
-    <div id="shrD"><i></i><i></i><i></i></div>
+    <div id="shrNew">
+      <div class="fld">
+        <span id="shrP"></span><input type="text" id="shrN" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" enterkeyhint="done" aria-label="내 주소" />
+      </div>
+      <div id="shrE"></div>
+      <div class="bt w" id="shrMk" role="button">이 주소로 공유하기</div>
+      <p class="nte">주소를 아는 사람은 사진과 공간을 볼 수 있어요. <a href="/help" target="_blank" rel="noopener">공개 범위 안내</a></p>
+    </div>
     <div id="shrT">
-      <div data-k="ig" role="button" aria-label="스토리">{{icon brand-instagram|image-square}}스토리</div>
-      <div data-k="kk" role="button" aria-label="카카오톡">{{icon brand-kakaotalk|chat-circle-dots}}카카오톡</div>
-      <div data-k="dc" role="button" aria-label="디스코드">{{icon brand-discord|game-controller}}디스코드</div>
-      <div data-k="ln" role="button" aria-label="링크">{{icon link}}링크 복사</div><div data-k="copy" role="button">{{icon copy}}전체 복사</div>
-      <div data-k="sv" role="button" aria-label="저장">{{icon download-simple}}저장</div>
+      <div data-k="kk" role="button"><i>{{icon brand-kakaotalk|chat-circle-dots}}</i>카카오톡</div>
+      <div data-k="ig" role="button"><i>{{icon brand-instagram|image-square}}</i>스토리</div>
+      <div data-k="dc" role="button"><i>{{icon brand-discord|game-controller}}</i>디스코드</div>
+      <div data-k="sv" role="button"><i>{{icon download-simple}}</i>저장</div>
+      <div data-k="ln" role="button"><i>{{icon link}}</i>링크 복사</div>
     </div>
-    <div id="shrGo" data-k="go" role="button"></div>
-    <div id="shrN"></div>
+    <div class="gp" id="shrK">
+      <div class="rw" role="button">
+        <i class="ri">{{icon key}}</i>
+        <div>열쇠 저장해 두기<small>다른 기기에서 고칠 때 필요해요</small></div>
+        {{icon caret-right}}
+      </div>
+    </div>
   </div>
   <div id="ed">
     <div class="ftop">

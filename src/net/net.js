@@ -43,7 +43,6 @@ const worldBody = () => ({
   tz: Intl.DateTimeFormat().resolvedOptions().timeZone || '',
   spot: jget(SPOT_KEY, null) || spotNow(),
   look: { ...Look },
-  face: Face.used ? faceCv.toDataURL('image/webp', 0.8) : '',
   title: Home.title,
   desc: Home.desc,
   index: !!Home.index,
@@ -51,57 +50,115 @@ const worldBody = () => ({
   at: Date.now(),
 });
 const mineOnline = () => Net.on && !WORLD.gone && Home.name && Home.key && !WORLD.guest;
+// ---------- 언제 저장하나 ----------
+//   꾸미면: 손을 멈추고 6초 뒤. 계속 꾸미는 중이면 늦어도 30초에 한 번
+//   걸어서 자리만 바뀐 것: 창을 닫거나 숨길 때, 아니면 5분에 한 번 (손님에게 앉은 자리로 보이는 값)
+//   지난번에 보낸 것과 똑같으면 보내지 않음. 얼굴 그림은 새로 그렸을 때만
+const SAVE_WAIT = 6,
+  SAVE_MAX = 30,
+  SPOT_WAIT = 300,
+  FACE_NEW = 'meadow-face-new';
 function netDirty() {
-  if (mineOnline()) Net.dirty = Net.dirty || 3.5;
-}
-async function netPush() {
-  if (Net.busy) { Net.dirty = 1; return; }
-  Net.dirty = 0;
   if (!mineOnline()) return;
+  Net.dirty = SAVE_WAIT;
+  Net.since = Net.since || performance.now();
+  if (performance.now() - Net.since > (SAVE_MAX - SAVE_WAIT) * 1000) Net.dirty = 0.01;
+}
+function netSpot() {
+  if (mineOnline()) Net.spot = Net.spot || SPOT_WAIT;
+}
+// 얼굴은 머리에 입힐 만큼만 작게. 사파리는 webp로 못 구워서 PNG가 나오므로 더 줄임
+function faceSmall() {
+  if (!Face.used) return '';
+  const bake = n => {
+    const k = document.createElement('canvas'),
+      q = k.getContext('2d');
+    k.width = k.height = n;
+    q.imageSmoothingQuality = 'high';
+    q.drawImage(faceCv, 0, 0, n, n);
+    return k.toDataURL('image/webp', 0.78);
+  };
+  const u = bake(384);
+  return u.startsWith('data:image/webp') ? u : bake(256);
+}
+const bodySame = b => {
+  const { at, ...o } = b;
+  return JSON.stringify(o);
+};
+async function netPush() {
+  if (Net.busy) {
+    Net.dirty = 1;
+    return;
+  }
+  Net.dirty = Net.spot = Net.since = 0;
+  if (!mineOnline()) return;
+  const b = worldBody(),
+    same = bodySame(b),
+    face = !!jget(FACE_NEW, 0);
+  if (!face && same === Net.last) return;
+  if (face) b.face = faceSmall();
   Net.busy = true;
   try {
-    const b = worldBody(),
-      f = b.face;
-    if (f === Net.faceSent) delete b.face;
+    if (face) jset(FACE_NEW, 0); // 보내는 동안 또 그리면 다시 1이 됨
     const r = await api('PUT', wpath(), b, true);
     if (r.ok) {
-      Net.faceSent = f;
+      Net.last = same;
       try {
         localStorage.removeItem(LOOK_NEW);
       } catch (_) {}
-    }
+    } else if (face) jset(FACE_NEW, 1);
     if (r.code === 401) toast('열쇠가 맞지 않아서 저장하지 못했어요');
     else if (!r.ok) Net.dirty = 15;
   } catch (_) {
+    if (face) jset(FACE_NEW, 1);
     Net.dirty = 15;
   }
   Net.busy = false;
 }
-function netFrame(dt) {
+let netAt = 0;
+function netFrame() {
+  // 느린 기기는 장면마다 센 시간이 실제보다 짧으므로 시계로 잼
+  const now = performance.now(),
+    dt = Math.min(5, (now - netAt) / 1000);
+  netAt = now;
   if (Net.dirty > 0 && (Net.dirty -= dt) <= 0) netPush();
+  if (Net.spot > 0 && (Net.spot -= dt) <= 0) netPush();
   if ((Mail.t -= dt) < 0) {
-    Mail.t = 40;
+    Mail.t = 90;
     if (mineOnline() && !document.hidden) mailPull();
   }
 }
-addEventListener('pagehide', () => {
-  if (mineOnline() && Net.dirty > 0) {
-    Net.dirty = 0;
-    try {
-      fetch('/api/' + wpath(), {
-        method: 'PUT',
-        keepalive: true,
-        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + Home.key },
-        body: JSON.stringify({ ...worldBody(), face: undefined }),
-      });
-    } catch (_) {}
+// 창을 닫거나 다른 앱으로 갈 때 밀린 것을 마저 보냄
+function netLeave() {
+  if (!mineOnline()) return;
+  spotSave(); // 방금까지 걸어온 자리도 담음
+  if (Net.busy || !(Net.dirty > 0 || Net.spot > 0)) return;
+  const b = worldBody(),
+    same = bodySame(b);
+  Net.dirty = Net.spot = Net.since = 0;
+  if (same === Net.last) return;
+  Net.last = same;
+  try {
+    fetch('/api/' + wpath(), {
+      method: 'PUT',
+      keepalive: true,
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + Home.key },
+      body: JSON.stringify(b),
+    }).then(
+      r => r.ok || (Net.last = ''),
+      () => (Net.last = ''),
+    );
+  } catch (_) {
+    Net.last = '';
   }
-});
+}
+addEventListener('pagehide', netLeave);
+document.addEventListener('visibilitychange', () => document.hidden && netLeave());
 async function netPic(id, url) {
   if (mineOnline())
     try {
       const r = await api('PUT', wpath() + '/p/' + id, { url }, true);
-      if (!r.ok) toast('그림을 올리지 못했어요');
+      if (!r.ok) toast(r.j.error === 'full' ? '그림은 한 공간에 16장까지 올릴 수 있어요' : '그림을 올리지 못했어요');
     } catch (_) {}
 }
 const netPicURL = id => (Net.on && (Net.name || Home.name) ? '/api/' + wpath() + '/p/' + id : null);

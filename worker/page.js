@@ -38,7 +38,7 @@ export async function page(req, env, url) {
     : '';
   const meta =
     `<title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><link rel="canonical" href="${esc(link)}"><meta name="robots" content="${index ? 'index,follow,max-image-preview:large' : 'noindex'}">` +
-    `<meta property="og:type" content="${row ? 'profile' : 'website'}"><meta property="og:site_name" content="${esc(app)}"><meta property="og:locale" content="ko_KR"><meta property="og:url" content="${esc(link)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(img)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${esc(title)}">` +
+    `<meta property="og:type" content="${row ? 'profile' : 'website'}"><meta property="og:site_name" content="${esc(app)}"><meta property="og:locale" content="ko_KR"><meta property="og:url" content="${esc(link)}"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:image" content="${esc(img)}"><meta property="og:image:width" content="800"><meta property="og:image:height" content="420"><meta property="og:image:alt" content="${esc(title)}">` +
     `<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${esc(img)}">` +
     `<link rel="icon" href="/icon-192.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><meta name="w" content="${esc(name)}">${env.KAKAO_JS_KEY ? `<meta name="kk" content="${esc(env.KAKAO_JS_KEY)}">` : ''}${ld}`;
   const opening = row && /^[a-z0-9]{4,24}$/.test(row.cover) ? '/og/'+encodeURIComponent(name)+'.jpg?v='+row.cover : '/field.jpg';
@@ -101,7 +101,8 @@ export const picture = (d, age) =>
   new Response(d.data instanceof ArrayBuffer ? d.data : new Uint8Array(d.data), {
     headers: {
       'content-type': d.type,
-      'cache-control': `public, max-age=${age}`,
+      // s-maxage: Vercel이 하루 동안 대신 내줘서, 같은 사진을 볼 때마다 DB에서 꺼내지 않음
+      'cache-control': `public, max-age=${age}, s-maxage=86400`,
       'x-content-type-options': 'nosniff',
       'content-security-policy': "default-src 'none'",
     },
