@@ -89,7 +89,7 @@ export default async function handler(req, res) {
   if (!path.startsWith('/api/') && !path.startsWith('/og/') && !path.includes('.') && (r.ok || r.status === 404)) {
     res.setHeader('content-type', 'text/html; charset=utf-8');
     res.setHeader('content-security-policy', CSP);
-    if (r.headers.get('content-type')?.includes('text/html') && req.method === 'GET') {
+    if (req.method === 'GET') {
       const html = await r.text();
       const page = currentPage(html);
       if (page !== html && path === '/' && r.ok) res.setHeader('Vercel-CDN-Cache-Control', 'max-age=300');
