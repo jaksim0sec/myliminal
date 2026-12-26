@@ -13,7 +13,7 @@ function firstRun() {
       return;
     }
     // 이미 자기 공간이 있으면 (다른 기기에서 열쇠로 들어온 경우) 다시 묻지 않음
-    if (Home.name && Home.key) {
+    if (homeMine()) {
       localStorage.removeItem(RAND_KEY);
       return;
     }

@@ -140,3 +140,4 @@ document.getElementById('tvX').onclick = tvClose;
 addEventListener('keydown', e => {
   if (e.key === 'Escape') tvClose();
 });
+gripClose(document.querySelector('#wr .grip'), document.getElementById('wr'), () => closeSheet());

@@ -29,7 +29,11 @@
     <div id="deckC">
       <div id="trayP">
         <div id="sheetGrip"><i></i></div>
+        <div id="tagRow">
+          <label id="tagF">{{icon magnifying-glass}}<input id="tagQ" type="text" placeholder="찾기" autocomplete="off" enterkeyhint="search" aria-label="물건 찾기" /></label>
+        </div>
         <div id="sheetBody"></div>
+        <div id="tagNo" style="display: none">맞는 물건이 없어요</div>
         <div id="skyRow">
           <div class="gp">
             <div id="fxRow" class="rw" role="switch">
@@ -228,7 +232,7 @@
         </div>
         <div class="rw" id="hKrow" role="button">
           <i class="ri">{{icon key}}</i>
-          <div>열쇠<small>다른 기기에서 고칠 때 써요</small></div>
+          <div>열쇠<small id="hKrowT"></small></div>
           {{icon caret-right}}
         </div>
       </div>
@@ -293,6 +297,11 @@
           <div>사용법 다시 보기</div>
           {{icon caret-right}}
         </div>
+        <div class="rw" id="hOut" role="button">
+          <i class="ri">{{icon door-open}}</i>
+          <div>이 기기에서 로그아웃</div>
+          {{icon caret-right}}
+        </div>
         <div class="rw red" id="resetAll" role="button">
           <i class="ri">{{icon arrow-counter-clockwise}}</i>
           <div>전체 초기화</div>
@@ -302,6 +311,7 @@
           <div>공간 지우기</div>
         </div>
       </div>
+      <a id="hPriv" href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a>
     </div>
   </div>
   <div id="make" class="bs" data-glass="30" data-gx="1.8,-.36">
@@ -326,13 +336,16 @@
           enterkeyhint="done"
         />
       </div>
-      <p class="nte">주소를 아는 사람은 사진과 공간을 볼 수 있어요. <a href="/help" target="_blank" rel="noopener">공개 범위 안내</a></p><div id="mErr"></div>
+      <p class="nte">주소를 아는 사람은 누구나 볼 수 있어요. <a href="/help" target="_blank" rel="noopener">공개 범위 안내</a></p>
+      <div class="agr" role="checkbox" aria-checked="false"><i>{{icon check}}</i><span>만 14세 이상이고 개인정보 처리에 동의해요</span><a href="/privacy" target="_blank" rel="noopener" aria-label="개인정보 처리방침 보기">보기</a></div>
+      <div id="mErr"></div>
       <div class="bt w" id="mGo" role="button">만들기</div>
     </div>
     <div class="s2">
-      <div class="hdr"><b>열쇠를 저장해 두세요</b></div>
+      <div class="hdr"><b id="mKh"></b></div>
       <div id="mKey"></div>
-      <p class="nte" style="padding: 10px 8px 12px">다른 기기에서 내 공간을 고칠 때 필요해요. 잃어버리면 다시 찾을 수 없어요.</p>
+      <p class="nte" id="mKd" style="padding: 10px 8px 12px"></p>
+      <div class="bt w" id="mKn" role="button">새 열쇠 받기</div>
       <div class="two">
         <div class="bt" id="mKc" role="button">{{icon copy}}복사</div>
         <div class="bt" id="mKs" role="button">{{icon image}}사진으로 저장</div>
@@ -366,9 +379,10 @@
       <div class="fld">
         <span id="shrP"></span><input type="text" id="shrN" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" enterkeyhint="done" aria-label="내 주소" />
       </div>
+      <p class="nte">주소를 아는 사람은 누구나 볼 수 있어요. <a href="/help" target="_blank" rel="noopener">공개 범위 안내</a></p>
+      <div class="agr" role="checkbox" aria-checked="false"><i>{{icon check}}</i><span>만 14세 이상이고 개인정보 처리에 동의해요</span><a href="/privacy" target="_blank" rel="noopener" aria-label="개인정보 처리방침 보기">보기</a></div>
       <div id="shrE"></div>
       <div class="bt w" id="shrMk" role="button">이 주소로 공유하기</div>
-      <p class="nte">주소를 아는 사람은 사진과 공간을 볼 수 있어요. <a href="/help" target="_blank" rel="noopener">공개 범위 안내</a></p>
     </div>
     <div id="shrT">
       <div data-k="kk" role="button"><i>{{icon brand-kakaotalk|chat-circle-dots}}</i>카카오톡</div>
@@ -493,6 +507,12 @@
       <div class="bt" id="lkOff" role="button">떼기</div>
       <div class="bt w" id="lkGo" role="button">잇기</div>
     </div>
+  </div>
+  <div id="wr" class="bs" data-glass="30" data-gx="1.8,-.36">
+    <div class="grip"><i></i></div>
+    <div class="hdr"><b>칠판에 뭐라고 쓸까요?</b></div>
+    <div class="fld"><input type="text" id="wrI" maxlength="60" autocomplete="off" enterkeyhint="done" aria-label="칠판 글" /></div>
+    <div class="bt w" id="wrGo" role="button" style="margin-top: 10px">쓰기</div>
   </div>
   <div id="byeS" class="bs" data-glass="30" data-gx="1.8,-.36">
     <div class="grip"><i></i></div>

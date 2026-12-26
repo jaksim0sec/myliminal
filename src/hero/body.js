@@ -52,6 +52,10 @@ function spirit(t) {
     b =
       0.015 * sin(t * 2.5) + walk * walk * 0.043 + (bobT < 1.2 ? 0.055 * sin(bobT * 11) * Math.exp(-bobT * 3.6) : 0) + jumpBob(),
     dn = -0.165 * S;
+  // 걷는 쪽으로 숙이고, 딛는 발 쪽으로 무게가 옮겨 가고, 돌 때는 안쪽으로 기욺
+  const go = motion * (1 - S);
+  Body.lz = go * (0.13 + 0.07 * runK) - 0.1 * Jump.k * (1 - S);
+  Body.lx = go * 0.055 * cos(step) - clamp(turnV * 0.022, -0.13, 0.13) * (0.35 + go);
   origin = [X, HY, Z];
   for (let i of [-1, 1]) {
     const fz = lerp(i * walk * 0.187, 0.2, S),
@@ -146,7 +150,7 @@ function spirit(t) {
     }
   }
   MATR = 0;
-  headW = world([0, 0.86 + b + dn, 0]);
+  headW = world([Body.lx * 0.66, 0.86 + b + dn, Body.lz * 0.66]);
   headYaw = angle;
   origin = null;
   K = 7;

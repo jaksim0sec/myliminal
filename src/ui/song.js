@@ -48,7 +48,7 @@ function songFrame() {
     fx = edit && Edit.focus ? Edit.focus[0] : X,
     fz = edit && Edit.focus ? Edit.focus[1] : Z;
   let p = null;
-  if (!Song.open && !Wall.on && !Build.on && !Trail.on && !panelOpen && !document.body.classList.contains('carrying')) {
+  if (!Song.open && !Wall.on && !Build.on && !Trail.on && !panelOpen && !(edit && Drawer.open) && !document.body.classList.contains('carrying')) {
     if (edit && Edit.sel) p = Edit.sel.type === 'radio' ? Edit.sel : null;
     else {
       let bd = SONG_FAR;

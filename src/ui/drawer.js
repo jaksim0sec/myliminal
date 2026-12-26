@@ -2,18 +2,42 @@
 //   톡 누르면 화면 가운데 빈자리에 놓임. 끌면 서랍이 내려가며 손끝을 따라오고, 아래 X에 놓으면 취소
 //   새 소품은 DRAWER 목록에 id만 추가하면 칸이 생김 (칸 그림은 실제 모델을 그대로 그림)
 const TABS = {
-  obj: ['mailbox', 'g-light', 'g-cafe', 'easel', 'cairn', 'radio', 'g-door', 'g-ruin', 'g-tv'],
+  obj: [
+    'mailbox',
+    'bulbs',
+    'easel',
+    'cairn',
+    'pendant',
+    'blossom',
+    'greenhouse',
+    'housewin',
+    'mural',
+    'table',
+    'pool',
+    'train',
+    'camper',
+    'lantern',
+    'lamp',
+    'pot',
+    'locks',
+    'snowman',
+    'desk',
+    'board',
+    'classwin',
+    'locker',
+    'door',
+    'door-fly',
+    'radio',
+    'crt',
+    'crt-sphere',
+    'crt-console',
+    'torii',
+    'column',
+    'arch',
+  ],
   build: ['hall', 'room', 'stair', 'wall', 'path'],
   ground: ['sp-meadow', 'sp-water', 'sp-cloud'],
   sky: [],
-};
-// 비슷한 것끼리 한 칸으로. 누르면 그 안의 것들이 펼쳐짐
-const GROUPS = {
-  'g-light': ['불빛', ['bulbs', 'pendant', 'lantern', 'lamp']],
-  'g-cafe': ['카페', ['greenhouse', 'housewin', 'table', 'pool', 'blossom', 'pot']],
-  'g-ruin': ['유적', ['torii', 'column', 'arch']],
-  'g-door': ['문', ['door', 'door-fly']],
-  'g-tv': ['텔레비전', ['crt', 'crt-sphere', 'crt-console']],
 };
 // 쓰임이 있는 물건: 칸 위 동그라미 아이콘
 const ROLE = {
@@ -25,14 +49,10 @@ const ROLE = {
   crt: ['play', '영상', '#3f86f2'],
   'crt-sphere': ['play', '영상', '#3f86f2'],
   'crt-console': ['play', '영상', '#3f86f2'],
-  'g-tv': ['play', '영상', '#3f86f2'],
+  locks: ['letter', '쪽지', '#e5534b'],
+  mural: ['pic', '그림', '#3aa076'],
+  board: ['text', '글', '#3aa076'],
 };
-for (const k in GROUPS) {
-  TABS[k] = ['bk', ...GROUPS[k][1]];
-  const f = PropTypes.get(GROUPS[k][1][0]);
-  PropTypes.set(k, { ...f, id: k, name: GROUPS[k][0], face: f.id });
-}
-PropTypes.set('bk', { id: 'bk', name: '뒤로' });
 // 구조물 카드: 실제로 세워 놓고 찍은 사진 + 한 줄 설명
 const ST_CARD = {
     hall: '양옆이 트인 긴 복도',
@@ -48,7 +68,7 @@ const ST_CARD = {
     wall: asset('structures/wall.jpg'),
     path: asset('structures/path.jpg'),
   };
-const DRAWER = ['bk', ...TABS.obj, ...Object.values(GROUPS).flatMap(q => q[1]), ...TABS.build, ...TABS.ground, 'sp-moon'];
+const DRAWER = [...TABS.obj, ...TABS.build, ...TABS.ground, 'sp-moon'];
 const TRAY_H = 92,
   addBtn = document.getElementById('addBtn'),
   sheet = document.getElementById('sheet'),
@@ -60,16 +80,25 @@ function setTab(k) {
   sheetBody.style.display = TABS[k].length ? '' : 'none';
   document.getElementById('skyRow').style.display = k === 'sky' ? 'flex' : 'none';
   sheetBody.scrollLeft = 0;
+  sheet.classList.toggle('objs', k === 'obj');
+  if (typeof tagApply === 'function') tagApply();
   if (UI.editMode) deckUI();
 }
 const sheetTabs = document.getElementById('sheetTabs');
-const Drawer = { tab: 'obj', open: false, cells: [], press: null };
+const Drawer = { tab: 'obj', open: false, cells: [], press: null, full: true, held: false };
+sheetBody.addEventListener('touchmove', e => Drawer.held && e.preventDefault(), { passive: false });
+// 물건 서랍: 크게 펴면 한눈에 다 보이는 칸, 접으면 옆으로 넘기는 한 줄
+function setFull(o) {
+  Drawer.full = o;
+  sheet.classList.toggle('full', o);
+  if (UI.editMode) deckUI();
+}
+sheet.classList.add('full');
 function setSheet(o) {
   if (o === Drawer.open) return;
   Drawer.open = o;
   if (o) {
     cellStep(true);
-    if (GROUPS[Drawer.tab]) setTab('obj');
     editSelect(null);
   }
   deckUI();
@@ -109,19 +138,37 @@ function freeSpot(p, x, z) {
   }
   return null;
 }
+// 새 물건이 놓일 자리: 보고 있는 곳 바로 앞. 큰 것일수록 조금 더 물러남 (시점이 낮아도 멀리 날아가지 않음)
+function placeSpot(def) {
+  const [fx0, fz0] = Edit.focus || [X, Z],
+    d = clamp((def.hollow ? def.radius + 0.9 : def.span || def.radius) + 0.7, 1.1, 5);
+  return [fx0 - sin(yaw) * d, fz0 - cos(yaw) * d];
+}
 function placeNew(type) {
+  const def = PropTypes.get(type);
+  if (def.one && Props.list.some(q => q.type === type)) return def.one;
   Hist.commit();
-  const hit = rayGround(innerWidth / 2, innerHeight * 0.36),
-    p = Props.add(type, ...(hit ? [hit.x, hit.z] : Edit.focus || [X, Z]), { yaw });
+  const p = Props.add(type, ...placeSpot(def), { yaw: type === 'train' ? yaw + PI / 2 : yaw });
   const q = freeSpot(p, p.x, p.z);
   if (!q) {
     Props.remove(p);
-    return null;
+    return '놓을 자리가 없어요. 화면을 조금 옮겨 봐요';
   }
   Props.update(p, { x: q[0], z: q[1] });
   Hist.commit();
   editSelect(p);
+  if (def.radius > 1.5) zoom = Math.min(zoom, 0.8); // 큰 것은 다 보이게 살짝 물러남
   return p;
+}
+// 끄는 손끝이 지평선 가까이 가도 보던 곳에서 너무 멀어지지 않게
+function reach(hit, r = 13) {
+  if (!hit) return hit;
+  const [a, b] = Edit.focus || [X, Z],
+    d = hypot(hit.x - a, hit.z - b);
+  if (d <= r) return hit;
+  const x = a + ((hit.x - a) * r) / d,
+    z = b + ((hit.z - b) * r) / d;
+  return { x, z, ok: H(x, z) > -0.32 };
 }
 // 칸에서 손을 떼는 순간 판이 바뀌므로, 같은 터치의 click이 새로 나타난 단추(하나 더·치우기)를 누르지 않게 함
 let placedAt = -1e9;
@@ -147,27 +194,6 @@ for (const id of DRAWER) {
   Drawer.cells.push(cell);
   let d = null;
   if (ROLE[id]) b.insertAdjacentHTML('beforeend', `<div class=tag aria-label="${ROLE[id][1]}">${svgI(ROLE[id][0])}</div>`);
-  if (id === 'bk') {
-    b.classList.add('bk');
-    b.innerHTML = svgI('back');
-    b.setAttribute('aria-label', '뒤로');
-    cell.img = true;
-    b.onclick = () => setTab('obj');
-    continue;
-  }
-  if (GROUPS[id]) {
-    b.classList.add('grp');
-    b.setAttribute('aria-label', def.name + ' 펼치기');
-    b.firstChild.innerHTML = def.name + `<i>${GROUPS[id][1].length}</i>`;
-    cell.obj = { type: def.face, x: 0, z: 0, y: 0, h: 0, s: 1, yaw: 0, thumb: true, meta: { ...def.meta } };
-    if (def.meta.cable) cell.obj.meta.cable = false;
-    if (def.wide) {
-      cell.still = 0.35;
-      cell.tilt = 0.16;
-    }
-    b.onclick = () => setTab(id);
-    continue;
-  }
   if (def.wide) {
     cell.still = id === 'column' ? 0 : 0.35;
     cell.tilt = 0.16;
@@ -220,16 +246,29 @@ for (const id of DRAWER) {
     continue;
   }
   const pick = (x, y) => {
-    const hit = rayGround(x, y - 24);
+    if (def.one && Props.list.some(q => q.type === id)) {
+      d = null;
+      toast(def.one);
+      return;
+    }
+    const hit = reach(rayGround(x, y - 24));
     Hist.commit();
     document.body.classList.add('carrying');
-    d.p = Props.add(id, ...(hit ? [hit.x, hit.z] : Edit.focus || [X, Z]), { yaw });
+    d.p = Props.add(id, ...(hit ? [hit.x, hit.z] : placeSpot(def)), { yaw: id === 'train' ? yaw + PI / 2 : yaw });
     d.p._drag = true;
     editSelect(d.p);
   };
   b.addEventListener('pointerdown', e => {
     if (e.button || !Drawer.open) return;
-    d = { x: e.clientX, y: e.clientY, p: null, out: false };
+    d = { x: e.clientX, y: e.clientY, p: null, out: false, touch: e.pointerType === 'touch' };
+    // 크게 편 서랍에서는 위아래가 넘기기라서, 꾹 눌러서 꺼냄
+    if (d.touch && Drawer.full)
+      d.tm = setTimeout(() => {
+        if (d && !d.p) {
+          Drawer.held = d.held = true;
+          b.classList.add('held');
+        }
+      }, 260);
     cell.down = true;
     try {
       b.setPointerCapture(e.pointerId);
@@ -239,13 +278,15 @@ for (const id of DRAWER) {
     if (!d) return;
     if (!d.p) {
       const up = d.y - e.clientY;
-      if (up < 12 || up < abs(e.clientX - d.x) * 0.7) return;
+      if (Drawer.full && d.touch) {
+        if (!d.held || hypot(e.clientX - d.x, up) < 10) return;
+      } else if (up < 12 || up < abs(e.clientX - d.x) * 0.7) return;
       pick(e.clientX, e.clientY);
     } // 옆으로는 넘기기, 위로 끌면 꺼내기
     const r = addBtn.getBoundingClientRect();
     d.out = hypot(e.clientX - r.x - r.width / 2, e.clientY - r.y - r.height / 2) < 48;
     addBtn.classList.toggle('hot', d.out);
-    const hit = rayGround(e.clientX, e.clientY - 24);
+    const hit = reach(rayGround(e.clientX, e.clientY - 24));
     if (hit && hit.ok) {
       moveProp(d.p, hit.x, hit.z);
     }
@@ -257,11 +298,15 @@ for (const id of DRAWER) {
     placedAt = performance.now();
     cell.down = false;
     clearTimeout(q.tm);
+    Drawer.held = false;
+    b.classList.remove('held');
     document.body.classList.remove('carrying');
     addBtn.classList.remove('hot');
     if (!q.p) {
-      if (e.type === 'pointerup' && hypot(e.clientX - q.x, e.clientY - q.y) < 10 && !placeNew(id))
-        toast('놓을 자리가 없어요. 화면을 조금 옮겨 봐요');
+      if (e.type === 'pointerup' && hypot(e.clientX - q.x, e.clientY - q.y) < 10) {
+        const r = placeNew(id);
+        if (typeof r === 'string') toast(r);
+      }
       return;
     }
     q.p._drag = false;
@@ -286,8 +331,8 @@ for (const id of DRAWER) {
   };
 }
 for (const b of sheetTabs.children) b.onclick = () => deckTab(b.dataset.t);
-setTab('obj');
 spaceCells();
+setTimeout(() => setTab('obj'));
 // ---------- 꾸미기 판: 탭(물건·구조·바닥·하늘)은 늘 보이고, 가운데 내용만 바뀜 ----------
 //   tray 고르는 줄 / dock 고른 물건 설정 / tool 긋는 중. 물건을 놓거나 고르면 dock, 닫으면 보던 줄로 돌아감
 const deckC = document.getElementById('deckC'),
@@ -308,7 +353,7 @@ function deckUI() {
   document.body.classList.toggle('isst', !!Edit.sel && isStruct(Edit.sel));
   for (const k in deckP) deckP[k].classList.toggle('on', k === m);
   document.body.classList.toggle('sheeting', m === 'tray');
-  const t = m === 'tray' ? (GROUPS[Drawer.tab] ? 'obj' : Drawer.tab) : m === 'tool' ? 'build' : '';
+  const t = m === 'tray' ? Drawer.tab : m === 'tool' ? 'build' : '';
   for (const b of sheetTabs.children) b.classList.toggle('on', b.dataset.t === t);
   deckH = m ? deckP[m].offsetHeight : 0;
   deckC.style.height = deckH + 'px';
@@ -320,7 +365,7 @@ function deckTab(k) {
     return;
   }
   if (k === 'sky') fxUI();
-  const same = deckMode() === 'tray' && (GROUPS[Drawer.tab] ? 'obj' : Drawer.tab) === k && !GROUPS[Drawer.tab];
+  const same = deckMode() === 'tray' && Drawer.tab === k;
   toolOff();
   editSelect(null);
   if (same) {
@@ -366,7 +411,11 @@ sheetBody.addEventListener(
     const dy = e.clientY - y0;
     y0 = null;
     sheet.style.translate = '';
-    if (dy > 44 || abs(dy) < 5) setSheet(false);
+    if (Drawer.tab !== 'obj') {
+      if (dy > 44 || abs(dy) < 5) setSheet(false);
+    } else if (dy < -24) setFull(true);
+    else if (dy > 44) Drawer.full ? setFull(false) : setSheet(false);
+    else if (abs(dy) < 5) setFull(!Drawer.full);
   };
   sheetGrip.addEventListener('pointerup', up);
   sheetGrip.addEventListener('pointercancel', up);

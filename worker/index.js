@@ -4,7 +4,7 @@
 //   /og/name.jpg   링크 미리보기 사진
 //   /a/...         이름에 지문이 붙은 파일 (평생 기억해도 됨)
 //   /api/...       api.js
-import { help } from './help.js';
+import { help, privacy } from './help.js';
 import { api } from './api.js';
 import { page, og, sitemap } from './page.js';
 import { json } from './util.js';
@@ -15,6 +15,7 @@ export default {
       p = url.pathname;
     try {
       if (p === '/help') return help(url);
+      if (p === '/privacy') return privacy(url, env);
       if (p.startsWith('/api/')) return await api(req, env, ctx, url);
       if (p.startsWith('/og/')) return await og(req, env, url);
       if (p === '/robots.txt') return new Response(`User-agent: *\nDisallow: /api/\nSitemap: ${url.origin}/sitemap.xml\n`);

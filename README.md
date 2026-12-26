@@ -1,6 +1,6 @@
 # 내 공간
 
-각자 자기 3D 공간을 꾸미고 링크로 나누는 웹앱. 가입 없이 주소(`/name`)와 열쇠로 씀.
+각자 자기 3D 공간을 꾸미고 링크로 나누는 웹앱. 가입 없이 주소(`/name`)로 쓰고, 만든 기기는 쿠키로 로그인돼 있다. 다른 기기에서는 열쇠로 들어온다.
 화면은 WebGL2로 그린다. 현재 공개판은 Vercel과 Supabase를 사용한다. 아래 Cloudflare 설정은 원본 호환과 로컬 테스트용이다.
 
 ## 운영판
@@ -11,7 +11,9 @@
 - Vercel Production에 EDGE_SECRET, CRON_SECRET, VAPID_PUBLIC, VAPID_PRIVATE가 설정돼 있다. supabase/edge.sha256은 검증용 해시다. 서버 간 키를 교체할 때만 새 키의 SHA-256 소문자 16진수 값을 파일에 반영한다.
 - 카카오 개발자 앱에 https://myliminal.vercel.app 을 JavaScript SDK 도메인 및 웹 사이트 도메인으로 등록하고 Vercel Production에 KAKAO_JS_KEY를 설정한 뒤 재배포하면 카카오 전용 공유가 켜진다. 일반 공유창에서 앱을 직접 선택하는 경로도 있다. 인스타그램 스토리 편집기를 강제 실행하지 않는다.
 - 신고 검토는 Supabase의 myliminal.reports 또는 별도로 ADMIN_KEY를 설정한 관리 API에서 한다. 자동 편지 필터는 운영판에서 비활성화돼 있다.
-- 공개 여부는 검색 노출만 제어한다. 주소로 방문하는 사람은 공간을 볼 수 있다. 별도 법적 개인정보 처리방침과 운영자 연락처는 포함되지 않았다.
+- 공개 여부는 검색 노출만 제어한다. 주소로 방문하는 사람은 공간을 볼 수 있다.
+- 개인정보 처리방침은 /privacy (`worker/help.js`). Vercel Production에 `OPERATOR`(보호책임자 이름), `CONTACT`(이메일), `DB_REGION`(Supabase 지역, 예: 서울)을 넣으면 그대로 표시된다. `CONTACT`가 없으면 "준비 중"으로 나오므로 배포 전에 넣는다. 저장하는 것을 바꾸면 이 글도 같이 고친다. 법률 검토를 받은 글은 아니다.
+- 로그인 쿠키는 `EDGE_SECRET`으로 서명한다. 이 값을 바꾸면 모든 사람이 로그아웃되고, 열쇠를 저장해 두지 않은 사람은 자기 공간에 다시 들어올 수 없다. 꼭 바꿔야 할 때는 먼저 알리고 열쇠를 저장하게 한다.
 - Google Search Console, 네이버 서치어드바이저 소유권 확인 후 /sitemap.xml을 제출할 수 있다. 노출은 검색엔진이 결정한다.
 
 ## 운영판 재배포

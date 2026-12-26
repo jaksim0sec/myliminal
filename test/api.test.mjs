@@ -32,12 +32,12 @@ before(async () => {
 after(() => S?.stop());
 
 test('주소 만들기: 알파벳만, 겹치면 거절', async () => {
-  assert.equal((await call('POST', '/api/w', { name: '달빛', key: KEY })).code, 400);
-  assert.equal((await call('POST', '/api/w', { name: 'api', key: KEY })).code, 400);
-  assert.equal((await call('POST', '/api/w', { name: 'dalbit', key: 'SHORT' })).code, 400);
-  assert.equal((await call('POST', '/api/w', { name: 'dalbit', key: KEY })).code, 200);
-  assert.equal((await call('POST', '/api/w', { name: 'dalbit', key: KEY })).code, 409);
-  assert.equal((await call('POST', '/api/w', { name: 'other', key: KEY }, null, { origin: 'https://evil.example' })).code, 403);
+  assert.equal((await call('POST', '/api/w', { name: '달빛', key: KEY, agree: true })).code, 400);
+  assert.equal((await call('POST', '/api/w', { name: 'api', key: KEY, agree: true })).code, 400);
+  assert.equal((await call('POST', '/api/w', { name: 'dalbit', key: 'SHORT', agree: true })).code, 400);
+  assert.equal((await call('POST', '/api/w', { name: 'dalbit', key: KEY, agree: true })).code, 200);
+  assert.equal((await call('POST', '/api/w', { name: 'dalbit', key: KEY, agree: true })).code, 409);
+  assert.equal((await call('POST', '/api/w', { name: 'other', key: KEY, agree: true }, null, { origin: 'https://evil.example' })).code, 403);
 });
 
 test('저장과 읽기: 열쇠가 있어야 고침', async () => {
@@ -194,7 +194,7 @@ test('신고와 관리자, 열쇠 찍기 막기, 지우기', async () => {
   assert.equal((await call('POST', '/api/w/dalbit/report', { why: '이상해요' })).code, 200);
   assert.equal((await call('GET', '/api/admin/reports')).code, 401);
   assert.equal((await call('GET', '/api/admin/reports', undefined, ADMIN)).j.reports[0].world, 'dalbit');
-  await call('POST', '/api/w', { name: 'bye-me', key: KEY });
+  await call('POST', '/api/w', { name: 'bye-me', key: KEY, agree: true });
   assert.equal((await call('DELETE', '/api/w/bye-me')).code, 401);
   assert.equal((await call('DELETE', '/api/w/bye-me', undefined, KEY)).code, 200);
   assert.equal((await call('GET', '/api/w/bye-me')).code, 404);
@@ -212,5 +212,86 @@ test('검색과 공개 범위 안내', async () => {
   assert.match(home.t, /href="\/help"/);
   assert.match((await call('GET', '/help')).t, /공개 범위/);
   assert.match((await call('GET', '/sitemap.xml')).t, /\/help</);
-  assert.equal((await call('POST', '/api/w', { name: 'help', key: KEY })).code, 400);
+  assert.equal((await call('POST', '/api/w', { name: 'help', key: KEY, agree: true })).code, 400);
+});
+
+test('저장: 아는 모양만 남기고 너무 크면 거절', async () => {
+  assert.equal((await call('POST', '/api/w', { name: 'clean-me', key: KEY, agree: true })).code, 200);
+  const put = b => call('PUT', '/api/w/clean-me', b, KEY);
+  const r = await put({
+    title: 'x',
+    props: [
+      { id: 'radio', x: 1, y: 1e9, r: 0, s: 1, m: { song: { t: 'a'.repeat(900), a: 'b' }, constructor_: 1, 'on"x': 1 } },
+      { id: '<img>', x: 0, y: 0 },
+      null,
+    ],
+    look: { mat: '1' },
+    evil: 'x',
+  });
+  assert.equal(r.code, 200);
+  const w = (await call('GET', '/api/w/clean-me')).j;
+  assert.equal(w.props.length, 1);
+  assert.equal(w.props[0].y, 300);
+  assert.equal(w.props[0].m.song.t.length, 500);
+  assert.deepEqual(Object.keys(w.props[0].m), ['song', 'constructor_']);
+  assert.equal(w.evil, undefined);
+  const big = Array.from({ length: 599 }, () => ({ id: 'radio', x: 0, y: 0, m: { memo: 'a'.repeat(500) } }));
+  assert.equal((await put({ props: big })).code, 413);
+});
+
+test('동의 없이는 만들 수 없음', async () => {
+  const r = await call('POST', '/api/w', { name: 'no-agree', key: KEY });
+  assert.deepEqual([r.code, r.j.error], [400, 'agree']);
+  assert.match((await call('GET', '/privacy')).t, /개인정보 처리방침/);
+});
+
+test('로그인 쿠키: 열쇠 없이 고치고, 위조·남의 사이트는 막고, 열쇠를 바꾸면 풀림', async () => {
+  const jar = r => r.h.getSetCookie().map(c => c.split(';')[0]).filter(c => c.startsWith('ml_')).join('; '),
+    O = c => ({ cookie: c, origin: B }),
+    W = '/api/w/cookie-me';
+  const made = await call('POST', '/api/w', { name: 'cookie-me', key: KEY, agree: true });
+  const c = jar(made);
+  assert.match(made.h.getSetCookie()[0], /^ml_cookie-me=s\.cookie-me\..+; HttpOnly; Path=\/; Max-Age=31536000; SameSite=Lax/);
+  assert.equal(c.includes(KEY.replace(/-/g, '')), false);
+  // 고치기
+  assert.equal((await call('PUT', W, { props: [] }, null, O(c))).code, 200);
+  assert.equal((await call('PUT', W, { props: [] })).code, 401);
+  assert.equal((await call('PUT', W, { props: [] }, null, { cookie: c })).code, 403); // 어디서 왔는지 모르는 요청
+  assert.equal((await call('PUT', W, { props: [] }, null, { cookie: c, origin: 'https://evil.example' })).code, 403);
+  assert.equal((await call('GET', W + '/letters', undefined, null, { cookie: c })).code, 200);
+  // 내 공간 찾기
+  assert.deepEqual((await call('GET', '/api/me', undefined, null, { cookie: c })).j.homes.map(h => h.name), ['cookie-me']);
+  assert.deepEqual((await call('GET', '/api/me')).j.homes, []);
+  // 위조: 기한이나 공간 이름, 서명을 바꾼 것
+  const q = c.split('=')[1].split('.');
+  const bad = [
+    `ml_cookie-me=${[q[0], q[1], +q[2] + 99, q[3], q[4]].join('.')}`,
+    `ml_cookie-me=${[...q.slice(0, 4), '0'.repeat(64)].join('.')}`,
+    `ml_clean-me=${[q[0], 'clean-me', q[2], q[3], q[4]].join('.')}`,
+    `ml_clean-me=${q.join('.')}`,
+  ];
+  for (const k of bad) {
+    assert.deepEqual((await call('GET', '/api/me', undefined, null, { cookie: k })).j.homes, []);
+    for (const n of ['cookie-me', 'clean-me']) assert.equal((await call('PUT', '/api/w/' + n, { props: [] }, null, O(k))).code, 401);
+  }
+  // 다른 브라우저로 넘기는 표는 한 번만. 로그인 쿠키로는 못 씀
+  const { pass } = (await call('POST', W + '/pass', {}, null, O(c))).j;
+  assert.match(pass, /^p\.cookie-me\./);
+  assert.equal((await call('PUT', W, { props: [] }, null, O('ml_cookie-me=' + pass))).code, 401);
+  const got = await call('POST', W + '/auth', { pass });
+  assert.equal(got.code, 200);
+  assert.equal((await call('PUT', W, { props: [] }, null, O(jar(got)))).code, 200);
+  assert.equal((await call('POST', W + '/auth', { pass })).code, 401);
+  assert.equal((await call('POST', W + '/pass', {})).code, 401);
+  // 열쇠를 바꾸면 예전 열쇠와 쿠키는 모두 안 됨
+  const NEW = 'ZZZZ-2345-WXYZ',
+    re = await call('POST', W + '/key', { key: NEW }, null, O(c));
+  assert.equal(re.code, 200);
+  assert.equal((await call('PUT', W, { props: [] }, null, O(c))).code, 401);
+  assert.equal((await call('PUT', W, { props: [] }, KEY)).code, 401);
+  assert.equal((await call('PUT', W, { props: [] }, NEW)).code, 200);
+  assert.equal((await call('PUT', W, { props: [] }, null, O(jar(re)))).code, 200);
+  // 로그아웃과 지우기는 쿠키도 치움
+  assert.match((await call('POST', W + '/out', {}, null, O(jar(re)))).h.getSetCookie()[0], /^ml_cookie-me=;.*Max-Age=0/);
+  assert.match((await call('DELETE', W, undefined, null, O(jar(re)))).h.getSetCookie()[0], /^ml_cookie-me=;.*Max-Age=0/);
 });

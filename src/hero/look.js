@@ -3,7 +3,7 @@
 // 꾸민 적 없이 무작위로 받은 정령이라는 표시 (남의 공간에 먼저 들른 사람)
 const RAND_KEY = 'meadow-spirit-rand';
 const LOOK0 = { mat: '1', hat: 'baker-boy-cap', hd: null, hc: null, dr: null, sc: null, sh: null, sn: false };
-const MATS = '마리모 수정구슬 털실 플리스 가죽 인형 솜 점토 고무'.split(' '),
+const MATS = '이끼 유리구슬 털실 플리스 가죽 인형 솜 점토 고무'.split(' '),
   HATS = [
     ['none', '없음'],
     ['baker-boy-cap', '빵모자'],
@@ -147,10 +147,11 @@ function randomLook() {
     h = R(),
     near = () => (h + (R() < 0.5 ? 0.5 : 0.08) + (R() - 0.5) * 0.08 + 1) % 1,
     mix = (h, t) => (R() < 0.5 ? pick(ME_PAL) : toneColor(h, t));
+  const m = Math.floor(R() * 9);
   return {
-    mat: String(Math.floor(R() * 9)),
+    mat: String(m),
     hat: pick(HATS)[0],
-    hd: R() < 0.6 ? null : mix(R(), 0.6 + R() * 0.3),
+    hd: m < 2 || R() < 0.6 ? null : mix(R(), 0.6 + R() * 0.3),
     hc: R() < 0.35 ? null : mix(near(), 0.2 + R() * 0.6),
     dr: R() < 0.4 ? null : mix(h, 0.72 + R() * 0.25),
     sc: R() < 0.35 ? null : mix(near(), 0.4 + R() * 0.35),

@@ -18,9 +18,12 @@ const jget = (k, d) => {
       return false;
     }
   };
-const Home = Object.assign({ name: '', key: '', title: '', desc: '', index: false, cover: '', bell: false }, jget(HOME_KEY, {})),
+// own: 이 기기가 서버 쿠키로 로그인돼 있음. 그때부터 열쇠는 이 기기에 적어 두지 않음 (key는 이번에 켠 동안만)
+const Home = Object.assign({ name: '', key: '', own: 0, title: '', desc: '', index: false, cover: '', bell: false }, jget(HOME_KEY, {})),
+  homeWrite = () => jset(HOME_KEY, { ...Home, key: Home.own ? '' : Home.key }),
+  homeMine = () => !!(Home.name && (Home.key || Home.own)),
   homeSave = () => {
-    if (!WORLD.guest || WORLD.preview) jset(HOME_KEY, Home);
+    if (!WORLD.guest || WORLD.preview) homeWrite();
   };
 if (/[^0-9a-z_-]/.test(Home.name)) Home.name = ''; // 예전 한글 주소는 새로 정하게 함
 const NM = document.querySelector('meta[name="w"]'),
@@ -28,7 +31,8 @@ const NM = document.querySelector('meta[name="w"]'),
 async function api(m, path, body, auth) {
   const h = {};
   if (body !== undefined) h['content-type'] = 'application/json';
-  if (auth) h.authorization = 'Bearer ' + (typeof auth === 'string' ? auth : Home.key);
+  const k = typeof auth === 'string' ? auth : auth && !Home.own ? Home.key : '';
+  if (k) h.authorization = 'Bearer ' + k;
   const r = await fetch('/api/' + path, { method: m, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
   let j = null;
   try {
@@ -49,7 +53,7 @@ const worldBody = () => ({
   cover: Home.cover || '',
   at: Date.now(),
 });
-const mineOnline = () => Net.on && !WORLD.gone && Home.name && Home.key && !WORLD.guest;
+const mineOnline = () => Net.on && !WORLD.gone && homeMine() && !WORLD.guest;
 // ---------- 언제 저장하나 ----------
 //   꾸미면: 손을 멈추고 6초 뒤. 계속 꾸미는 중이면 늦어도 30초에 한 번
 //   걸어서 자리만 바뀐 것: 창을 닫거나 숨길 때, 아니면 5분에 한 번 (손님에게 앉은 자리로 보이는 값)
@@ -107,7 +111,7 @@ async function netPush() {
         localStorage.removeItem(LOOK_NEW);
       } catch (_) {}
     } else if (face) jset(FACE_NEW, 1);
-    if (r.code === 401) toast('열쇠가 맞지 않아서 저장하지 못했어요');
+    if (r.code === 401) homeLost();
     else if (!r.ok) Net.dirty = 15;
   } catch (_) {
     if (face) jset(FACE_NEW, 1);
@@ -142,7 +146,7 @@ function netLeave() {
     fetch('/api/' + wpath(), {
       method: 'PUT',
       keepalive: true,
-      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + Home.key },
+      headers: { 'content-type': 'application/json', ...(Home.own ? {} : { authorization: 'Bearer ' + Home.key }) },
       body: JSON.stringify(b),
     }).then(
       r => r.ok || (Net.last = ''),
@@ -163,16 +167,48 @@ async function netPic(id, url) {
 }
 const netPicURL = id => (Net.on && (Net.name || Home.name) ? '/api/' + wpath() + '/p/' + id : null);
 // 켤 때: 어느 공간인지, 주인인지 손님인지 정함
+// 저장소가 비워졌어도 서버 쿠키가 남아 있으면 내 공간을 다시 찾음 (ml=1: 로그인이 있다는 표시)
+//   예전에 열쇠를 적어 두던 기기는 한 번만 쿠키로 옮기고 열쇠를 지움
+const homesMine = async () => (await api('GET', 'me')).j.homes || [];
+async function homeFind() {
+  const all = [Home, ...homesAll()],
+    old = all.filter((h, i) => h.name && h.key && !h.own && all.findIndex(q => q.name === h.name) === i);
+  if (!old.length && (homeMine() || !/(^|; )ml=1/.test(document.cookie))) return;
+  try {
+    // 지금 공간이 마지막
+    for (const h of old.reverse()) {
+      const r = await api('POST', 'w/' + encodeURIComponent(h.name) + '/auth', {}, h.key);
+      if (r.code !== 401) continue;
+      homesDrop(h.name);
+      if (h === Home) Home.key = '';
+    }
+    const l = await homesMine(); // 쿠키가 정말 남았는지 보고 나서야 열쇠를 지움
+    if (!l.length) return;
+    if (!homeMine()) Object.assign(Home, { name: l[0].name, key: '', own: 1, title: l[0].title });
+    else if (l.some(h => h.name === Home.name)) Object.assign(Home, { key: '', own: 1 });
+    homeWrite();
+    homesKeep(...l.map(h => ({ ...h, own: 1 })));
+  } catch (_) {}
+}
+// 다른 기기에서 열쇠를 바꿨거나 쿠키가 지워짐
+function homeLost() {
+  Home.own = 0;
+  Home.key = '';
+  homeWrite();
+  homesDrop(Home.name);
+  toast('로그인이 풀려서 저장하지 못했어요', () => location.reload(), '열쇠 넣기');
+}
 async function netBoot() {
   if (!Net.on) return;
+  await homeFind();
   if (!Net.name) {
-    if (Home.name && Home.key) {
+    if (homeMine()) {
       location.replace('/' + encodeURIComponent(Home.name));
       await new Promise(() => {});
     }
     return;
   }
-  const mine = Home.name === Net.name && !!Home.key;
+  const mine = Home.name === Net.name && homeMine();
   try {
     const r = await api('GET', wpath() + (mine ? '' : '?v=1'));
     if (r.ok) Net.world = r.j;
@@ -226,6 +262,17 @@ function makeKey() {
     for (const b of crypto.getRandomValues(new Uint8Array(24))) if (b < 240 && o.length < 12) o.push(KEY_ABC[b % 30]);
   return o.join('').replace(/(.{4})(?=.)/g, '$1-');
 }
+// 새 열쇠로 바꿈. 전에 쓰던 열쇠와 다른 기기의 로그인은 모두 풀림. 됐으면 true
+async function keyRenew() {
+  const key = makeKey(),
+    r = await api('POST', wpath() + '/key', { key: cleanKey(key) }, true).catch(() => null);
+  if (!r || !r.ok) return false;
+  Home.key = key;
+  Home.own = r.j.session ? 1 : 0;
+  homeWrite();
+  homesKeep(Home);
+  return true;
+}
 const cleanKey = s =>
   s
     .toUpperCase()
@@ -253,6 +300,8 @@ const NAME_NO = new Set([
   'about',
   'help',
   'login',
+  'privacy',
+  'terms',
 ]);
 function keyImage() {
   const k = document.createElement('canvas');

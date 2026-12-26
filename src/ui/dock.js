@@ -226,7 +226,7 @@ function editMove(a, e) {
     a.prop._drag = true;
   }
   if (!a.moved) return;
-  const hit = rayGround(e.clientX, e.clientY);
+  const hit = reach(rayGround(e.clientX, e.clientY), 18);
   if (!hit || !hit.ok) return;
   moveProp(a.prop, hit.x + a.off[0], hit.z + a.off[1]);
 }

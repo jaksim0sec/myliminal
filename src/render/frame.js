@@ -27,6 +27,8 @@ function frame(ms) {
   assistFrame(dt);
   structFrame();
   doorFrame(dt);
+  trainFrame();
+  stepsFrame();
   spaceUpdate(dt);
   Bake.step(9);
   wallFrame();
@@ -285,6 +287,7 @@ function frame(ms) {
   g.depthMask(true);
   g.disable(g.BLEND);
   if (Space.ground !== 'cloud' && (matId !== 1 || hideMe)) draw(horizon);
+  if (Fx.snow > 0.05) stepsDraw(w / h);
   if (!SHOT || !SHOT.cut) glowDraw(w / h, h, night, t);
   gridDraw();
   fxDraw(w, h);

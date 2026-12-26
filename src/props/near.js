@@ -37,8 +37,10 @@ function nearWhat(p) {
     return WORLD.guest && !Cairn.mine
       ? { icon: 'stone', text: '돌 하나 얹기', h: 1.12, go: cairnPut }
       : { icon: '', text: Cairn.n ? `손님이 얹은 돌 ${Cairn.n}개` : '손님이 돌을 얹고 가는 곳', h: 1.12 };
-  if (p.type === 'easel')
+  if (p.type === 'easel' || p.type === 'mural')
     return p.meta.img && !p._live ? { icon: 'pic', text: p.meta.tn || '크게 보기', h: 2.02, go: () => picOpen(p) } : null;
+  if (p.type === 'locks')
+    return { icon: 'mail', text: WORLD.guest ? '자물쇠에 편지 걸기' : '편지함', h: 1.4, go: () => (WORLD.guest ? penOpen() : boxOpen()) };
   if (p.type === 'mailbox')
     return !WORLD.guest && unread()
       ? null

@@ -73,6 +73,7 @@ const Props = {
       _seed: hashI(this._uid * 7 + 3, 991),
     };
     p.s = clamp(o.s ?? 1, def.scale[0], def.scale[1]);
+    if (def.init) def.init(p);
     propDerive(p);
     this.list.push(p);
     propTouchShadow(p);
@@ -239,33 +240,9 @@ function propTouchShadow(p) {
   bakedOff = [99, 99];
 }
 
-// 처음 열었을 때의 배치: 예전 들판 TV 중 꾸미는 구역 안에 있던 것들을 소품 데이터로 옮김(쌓인 건 z 높이로)
+// 처음 열었을 때의 배치. 한 가지 취향으로 쏠리지 않게 쓰임이 있는 것과 풍경이 되는 것만
 function starterLayout() {
-  const out = [],
-    T3 = ['crt', 'crt-sphere', 'crt-console'];
-  const i0 = Math.floor((ZONE.x - ZONE.r) / 8),
-    i1 = Math.floor((ZONE.x + ZONE.r) / 8),
-    j0 = Math.floor((ZONE.z - ZONE.r) / 8),
-    j1 = Math.floor((ZONE.z + ZONE.r) / 8);
-  for (let j = j0; j <= j1; j++)
-    for (let i = i0; i <= i1; i++) {
-      const sp = tvSpot(i, j);
-      if (!sp || !inZone(sp.x, sp.z)) continue;
-      const base = H(sp.list[0].x, sp.list[0].z),
-        step = PropTypes.get('crt').height;
-      sp.list.forEach((o, k) => {
-        const d = { id: T3[o.design], x: o.x, y: o.z, r: o.yaw, s: 1 },
-          m = { tone: Math.floor((o.seed % 1) * 6) };
-        if (o.design === 0) {
-          m.wood = o.wood;
-          if (k < sp.list.length - 1) m.antenna = false;
-          if (k > 0) m.cable = false;
-        }
-        if (k > 0) d.z = Math.max(0, base + k * step - H(o.x, o.z));
-        d.m = m;
-        out.push(d);
-      });
-    }
+  const out = [];
   // 시작 지점 근처 기본 소품: 이젤 · 카세트 라디오 · 우편통 (모두 시작 지점을 바라봄)
   const face = (x, z) => r3(Math.atan2(-0.54 - x, 2 - z));
   for (const [id, dz, dx, m] of [
@@ -274,6 +251,8 @@ function starterLayout() {
     ['mailbox', -4.6, 1.05, {}],
     ['cairn', -4.3, -1.55, {}],
     ['door', -10.5, 0.9, {}],
+    ['blossom', -9.2, -5.6, {}],
+    ['bulbs', -5.4, 5.2, {}],
   ]) {
     const z = dz,
       x = dx;

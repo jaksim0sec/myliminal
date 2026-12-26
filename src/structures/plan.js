@@ -542,10 +542,10 @@ function scatterProp(p) {
   Hist.commit();
   const R = SRNG(Math.floor(performance.now())),
     fly = p.type === 'door-fly',
-    mn = fly ? 3 : 2.4,
+    mn = fly ? 2.4 : 1.5,
     put = [];
   for (let i = 0, t = 0; i < 9 && t < 500; t++) {
-    const r = 3 + Math.pow(R(), 0.7) * 17,
+    const r = 1.6 + Math.pow(R(), 0.8) * 8,
       a = R() * T,
       [x, z] = [p.x + sin(a) * r, p.z + cos(a) * r];
     if (!inZone(x, z) || Props.list.length + put.length > 140) continue;

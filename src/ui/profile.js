@@ -3,7 +3,8 @@
 const pEl = k => document.getElementById('pf' + k),
   goWhy = { t: 0 };
 function profUI() {
-  const has = !!(Home.name && Home.key);
+  const has = homeMine();
+  if (inApp) passGet();
   pEl('E').textContent = '';
   goWhy.t = 0;
   pEl('HomeT').textContent = has ? '내 공간으로' : '내 공간 만들기';
@@ -12,7 +13,7 @@ function profUI() {
   const b = Bring.home;
   pEl('Bring').style.display = b ? '' : 'none';
   if (b) pEl('BringT').textContent = (b.title ? b.title + ' ' : '') + '/' + b.name;
-  // 열쇠를 아는 다른 공간들
+  // 이 기기로 주인인 다른 공간들
   const l = pEl('L');
   l.replaceChildren();
   for (const h of homesAll().filter(h => h.name !== (WORLD.guest ? '' : Home.name))) {
@@ -31,14 +32,21 @@ document.getElementById('gstR').onclick = () => {
   openHome();
 };
 pEl('Home').onclick = () => {
-  location.href = Home.name && Home.key ? '/' + Home.name : '/';
+  location.href = homeMine() ? '/' + Home.name : '/';
 };
 pEl('Info').onclick = guestSheet;
 pEl('Move').onclick = () => pEl('Go').classList.toggle('open');
 pEl('Out').onclick = openOutside;
-pEl('Bring').onclick = () => {
-  const b = Bring.home;
-  homeEnter(b.name, b.key, b.title);
+pEl('Bring').onclick = async () => {
+  const b = Bring.home,
+    r = await api('POST', 'w/' + b.name + '/auth', { pass: b.pass }).catch(() => null);
+  if (!r) return toast('인터넷 연결을 확인해 주세요');
+  if (!r.ok) {
+    Bring.home = null;
+    profUI();
+    return toast('링크가 오래됐어요. 앱에서 다시 넘겨 주세요');
+  }
+  homeEnter(b.name, '', b.title);
   location.href = '/' + b.name;
 };
 // 주소만 쓰면 구경하러, 열쇠까지 쓰면 주인으로 들어감
@@ -77,7 +85,7 @@ async function profGo() {
         er.textContent = '주소 없이 꾸며 둔 공간은 사라져요. 괜찮으면 한 번 더 눌러 주세요';
         return;
       }
-      homeEnter(name, key, '');
+      homeEnter(name, r.j.session ? '' : key, '');
     }
     location.href = '/' + name;
   } catch (_) {

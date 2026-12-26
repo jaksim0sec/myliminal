@@ -91,7 +91,7 @@ function npack(n) {
 }
 // 정령 전용 빠른 길. 매 장면 새로 만드는 몸이라 배열을 새로 잡지 않고 한 자리에 계속 씀
 //   점은 격자마다 한 번만 구하고, 법선은 옆 점들과의 차이로 구함
-const Body = { on: false, buf: new Float32Array(9 * 40000), n: 0, p: new Float32Array(3 * 49 * 33), q: new Float32Array(49 * 33) };
+const Body = { on: false, lx: 0, lz: 0, buf: new Float32Array(9 * 40000), n: 0, p: new Float32Array(3 * 49 * 33), q: new Float32Array(49 * 33) };
 function bodySurface(fn, n, m, col) {
   const P = Body.p,
     N = Body.q,
@@ -107,6 +107,10 @@ function bodySurface(fn, n, m, col) {
       const o = (j * w + i) * 3,
         q = i === n ? null : fn((T * i) / n, j / m);
       if (q) {
+        // 발은 땅에 두고 위로 갈수록 기울임
+        const h = q[1] > 0.2 ? q[1] - 0.2 : 0;
+        q[0] += Body.lx * h;
+        q[2] += Body.lz * h;
         P[o] = ox + q[0] * ca + q[2] * sa;
         P[o + 1] = oy + q[1];
         P[o + 2] = oz + q[2] * ca - q[0] * sa;

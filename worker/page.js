@@ -1,17 +1,18 @@
 import { enc, esc, okName } from './util.js';
 
-// 화면이 부를 수 있는 곳을 정해 둠. 앨범 그림은 애플 서버 여러 곳에서 오므로 그림만 넓게
+// 화면이 부를 수 있는 곳을 정해 둠. 그림은 애플 앨범 사진만 바깥에서 받음 (아무 주소나 넣어 손님을 엿보지 못하게)
 const CSP = [
   "default-src 'self'",
   "script-src 'self' https://t1.kakaocdn.net",
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",
-  "img-src 'self' data: blob: https:",
+  "img-src 'self' data: blob: https://*.mzstatic.com https://*.kakaocdn.net",
   "connect-src 'self' data: blob: https://*.kakao.com",
   'frame-src https://www.youtube-nocookie.com',
   "object-src 'none'",
   "base-uri 'none'",
+  "frame-ancestors 'none'",
   "form-action 'self' https://*.kakao.com",
 ].join('; ');
 

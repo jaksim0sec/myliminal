@@ -43,7 +43,7 @@ function heroHit(px, py) {
   const b = project([X, floorAt(X, Z) + 0.36, Z]);
   return !!(b && abs(px - b.x) < b.s * 0.3 && abs(py - b.y) < b.s * 0.38);
 }
-for (let [i, name] of '마리모 수정구슬 털실 플리스 가죽 기본 인형 솜 점토 고무'.split(' ').entries())
+for (let [i, name] of '이끼 유리구슬 털실 플리스 가죽 기본 인형 솜 점토 고무'.split(' ').entries())
   mat.add(new Option(name, i, i == 1, i == 1));
 c.oncontextmenu = e => e.preventDefault();
 c.onpointerdown = e => {

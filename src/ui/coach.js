@@ -25,9 +25,8 @@ const COACH = {
   },
   edit: { text: '붓을 눌러 꾸며요', at: () => tbEdit, done: () => UI.editMode },
   put: {
-    text: () => (Drawer.open ? '위로 끌어 올리면 놓여요' : '놓을 것을 골라요'),
-    at: () => (Drawer.open ? null : $q('#sheetTabs [data-t=obj]')),
-    lift: () => Drawer.open && $q('#sheetBody .cell[style=""], #sheetBody .cell:not([style*="none"])'),
+    text: () => (Drawer.open ? '누르면 앞에 놓여요' : '놓을 것을 골라요'),
+    at: () => (Drawer.open ? $q('#sheetBody .cell:not([style*="none"])') : $q('#sheetTabs [data-t=obj]')),
     start: s => (s.n = Props.list.length),
     when: () => UI.editMode,
     done: s => Props.list.length > s.n || (s.in && !UI.editMode),

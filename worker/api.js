@@ -1,12 +1,16 @@
-// 주인 요청은 Authorization: Bearer 열쇠
+// 주인 요청은 이 기기의 로그인 쿠키(session.js) 또는 Authorization: Bearer 열쇠
+//   GET    me                       이 기기로 주인인 공간들
 //   GET    push-key                 알림 공개 키
 //   GET    music/chart · music/search?q=
 //   GET    tube/:id                 유튜브 영상 제목 (볼 수 없는 영상이면 404)
-//   POST   w                        {name,key} 새 공간
+//   POST   w                        {name,key,agree:true} 새 공간 (만 14세 이상, 처리방침 동의)
 //   GET    w/:name                  공간 읽기 (?v=1 방문으로 셈)
 //   PUT    w/:name                  저장 (주인)
 //   DELETE w/:name                  공간 지우기 (주인 또는 관리자)
-//   POST   w/:name/auth             열쇠 확인
+//   POST   w/:name/auth             열쇠나 {pass}가 맞으면 이 기기를 로그인
+//   POST   w/:name/pass             다른 브라우저로 넘길 한 번짜리 표 (주인)
+//   POST   w/:name/key              {key} 열쇠 바꾸기. 다른 기기의 로그인은 모두 풀림 (주인)
+//   POST   w/:name/out              이 기기에서 로그아웃
 //   POST   w/:name/here             {id} 지금 보고 있어요 → {now}
 //   POST   w/:name/stone            돌탑에 돌 하나 (한 사람 하루 하나) → {stones}
 //   POST   w/:name/report           {why} 신고
@@ -17,9 +21,11 @@
 import { letters } from './letters.js';
 import { music } from './music.js';
 import { picture } from './page.js';
+import { check, login, logout, mine, mint, PASS, stale, tokens } from './session.js';
 import { cut, fail, json, limit, line, okId, okName, readBody, same, sha, tries } from './util.js';
 
-const MAX_BODY = 1_600_000,
+const MAX_BODY = 900_000, // 얼굴 그림까지 넣은 저장 한 번
+  MAX_KEEP = 200_000, // 물건 목록만
   MAX_PIC = 400_000,
   PICS = 16, // 이젤 그림과 링크 미리보기 사진
   HERE = 200_000;
@@ -57,6 +63,7 @@ export async function api(req, env, ctx, url) {
       .all();
     return json({ reports: r.results });
   }
+  if (seg[0] === 'me' && m === 'GET') return json({ homes: await mine(req, env) });
   if (seg[0] !== 'w') return fail('not found', 404);
 
   if (m === 'POST' && seg.length === 1) {
@@ -64,12 +71,15 @@ export async function api(req, env, ctx, url) {
       n = b && String(b.name || ''),
       key = b && String(b.key || '').replace(/[^0-9A-Z]/g, '');
     if (!b || !okName(n) || key.length !== 12) return fail('bad', 400);
+    if (b.agree !== true) return fail('agree', 400);
     if (!(await limit(env, 'new', ip, 86400, 10))) return fail('limit', 429);
+    // 동의한 때 = 만든 때(made)
+    const keyhash = await sha(n + ':' + key);
     const r = await db
       .prepare("INSERT INTO worlds(name,keyhash,body,made) VALUES(?,?,'{}',?) ON CONFLICT(name) DO NOTHING")
-      .bind(n, await sha(n + ':' + key), Date.now())
+      .bind(n, keyhash, Date.now())
       .run();
-    return r.meta.changes ? json({ ok: true }) : fail('taken', 409);
+    return r.meta.changes ? login(json({ ok: true }), env, req, url, { name: n, keyhash }) : fail('taken', 409);
   }
 
   const name = seg[1] || '',
@@ -81,8 +91,17 @@ export async function api(req, env, ctx, url) {
     .first();
   if (!w) return fail('not found', 404);
   // 열쇠가 맞으면 null, 아니면 돌려줄 답. 한 사람이 15분에 10번까지만 틀릴 수 있음
+  let session = null;
   const owner = async () => {
     const k = bearer.replace(/[^0-9A-Z]/g, '');
+    if (!k) {
+      const t = tokens(req)[name];
+      if (!t) return fail('key', 401);
+      // 쿠키는 남의 사이트가 보낸 요청에도 붙을 수 있으므로, 바꾸는 요청은 우리 화면에서 온 것만
+      if (m !== 'GET' && req.headers.get('origin') !== url.origin) return fail('origin', 403);
+      session = await check(env, t, 's', w);
+      return session ? null : fail('key', 401);
+    }
     if (k.length !== 12) return fail('key', 401);
     if ((await tries(env, 'key', ip + name, 900)) >= 10) return fail('limit', 429);
     if (same(await sha(name + ':' + k), w.keyhash)) return null;
@@ -90,8 +109,39 @@ export async function api(req, env, ctx, url) {
     return fail('key', 401);
   };
 
-  if (!what) return world(req, env, ctx, url, { name, w, ip, owner, admin });
-  if (what === 'auth' && m === 'POST') return (await owner()) || json({ ok: true });
+  if (!what) return world(req, env, ctx, url, { name, w, ip, owner, admin, session: () => session });
+  if (what === 'auth' && m === 'POST') {
+    const b = await readBody(req, 400);
+    if (b && b.pass) {
+      const s = await check(env, b.pass, 'p', w);
+      // 한 번 쓴 표는 다시 못 씀
+      const used =
+        s &&
+        (await db
+          .prepare('INSERT INTO hits(k,n,until) VALUES(?,1,?) ON CONFLICT(k) DO UPDATE SET n=n+1 RETURNING n')
+          .bind((await sha('pass|' + s.id)).slice(0, 32), s.exp + 60)
+          .first());
+      if (!used || used.n > 1) return fail('key', 401);
+    } else {
+      const no = await owner();
+      if (no) return no;
+    }
+    return login(json({ ok: true, session: !!env.SALT }), env, req, url, w);
+  }
+  if (what === 'pass' && m === 'POST') return (await owner()) || json({ pass: await mint(env, 'p', w, PASS) });
+  if (what === 'out' && m === 'POST') return logout(json({ ok: true }), url, name);
+  if (what === 'key' && m === 'POST') {
+    const no = await owner();
+    if (no) return no;
+    const b = await readBody(req, 200),
+      key = String((b && b.key) || '').replace(/[^0-9A-Z]/g, '');
+    if (key.length !== 12) return fail('bad', 400);
+    if (!(await limit(env, 'rekey', name, 86400, 10))) return fail('limit', 429);
+    const keyhash = await sha(name + ':' + key);
+    const r = await db.prepare('UPDATE worlds SET keyhash=? WHERE name=? AND keyhash=?').bind(keyhash, name, w.keyhash).run();
+    if (!r.meta.changes) return fail('key', 401);
+    return login(json({ ok: true, session: !!env.SALT }), env, req, url, { name, keyhash });
+  }
   if (what === 'letters') return letters(req, env, ctx, { name, ip, id: seg[3], act: seg[4], owner });
   if (what === 'here' && m === 'POST') {
     const b = await readBody(req, 200),
@@ -157,7 +207,7 @@ export async function api(req, env, ctx, url) {
   return fail('not found', 404);
 }
 
-async function world(req, env, ctx, url, { name, w, ip, owner, admin }) {
+async function world(req, env, ctx, url, { name, w, ip, owner, admin, session }) {
   const m = req.method,
     db = env.DB;
   if (m === 'GET') {
@@ -181,7 +231,8 @@ async function world(req, env, ctx, url, { name, w, ip, owner, admin }) {
     if (no) return no;
     const b = await readBody(req, MAX_BODY);
     if (!b || !Array.isArray(b.props) || b.props.length > 600) return fail('bad', 400);
-    const keep = { props: b.props, env: b.env || {}, tz: cut(b.tz, 60), spot: b.spot || null, look: b.look || null };
+    const keep = cleanWorld(b);
+    if (JSON.stringify(keep).length > MAX_KEEP) return fail('big', 413);
     // 얼굴 그림은 새로 보냈을 때만 고쳐 씀 (안 그러면 저장할 때마다 수십 KB를 다시 쓰게 됨)
     const face =
       b.face === undefined
@@ -201,7 +252,8 @@ async function world(req, env, ctx, url, { name, w, ip, owner, admin }) {
         .bind(name, Date.now() - 6e5, ...use)
         .run(),
     );
-    return json({ ok: true });
+    const done = json({ ok: true });
+    return stale(session()) ? login(done, env, req, url, w) : done; // 쓰는 동안에는 로그인이 끊기지 않게
   }
   if (m === 'DELETE') {
     if (!(await admin())) {
@@ -214,9 +266,44 @@ async function world(req, env, ctx, url, { name, w, ip, owner, admin }) {
         return db.prepare(`DELETE FROM ${t} WHERE ${c}=?`).bind(name);
       }),
     );
-    return json({ ok: true });
+    return logout(json({ ok: true }), url, name);
   }
   return fail('not found', 404);
+}
+
+// 주인이 보낸 것이라도 아는 모양만 저장함: 숫자는 범위 안으로, 글은 짧게, 모르는 칸은 버림
+const num = (v, lo, hi, d = 0) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+function cleanMeta(v, deep = 0) {
+  if (v === null || typeof v === 'boolean') return v;
+  if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+  if (typeof v === 'string') return v.slice(0, 500);
+  if (deep > 3 || typeof v !== 'object') return null;
+  if (Array.isArray(v)) return v.slice(0, 4000).map(q => cleanMeta(q, deep + 1));
+  return Object.fromEntries(
+    Object.entries(v)
+      .filter(([k]) => /^[A-Za-z][A-Za-z0-9_]{0,15}$/.test(k))
+      .slice(0, 24)
+      .map(([k, q]) => [k, cleanMeta(q, deep + 1)]),
+  );
+}
+function cleanWorld(b) {
+  const small = o => (o && typeof o === 'object' && !Array.isArray(o) ? cleanMeta(o, 2) : null);
+  return {
+    props: b.props
+      .filter(p => p && typeof p === 'object' && /^[a-z][a-z0-9-]{1,19}$/.test(p.id))
+      .map(p => {
+        const o = { id: p.id, x: num(p.x, -300, 300), y: num(p.y, -300, 300) };
+        if (p.r !== undefined) o.r = num(p.r, -7, 7);
+        if (p.s !== undefined) o.s = num(p.s, 0.05, 20, 1);
+        if (p.z !== undefined) o.z = num(p.z, -20, 80);
+        if (p.m && typeof p.m === 'object' && !Array.isArray(p.m)) o.m = cleanMeta(p.m);
+        return o;
+      }),
+    env: small(b.env) || {},
+    tz: cut(b.tz, 60),
+    spot: small(b.spot),
+    look: small(b.look),
+  };
 }
 
 async function pics(req, env, name, id, owner) {

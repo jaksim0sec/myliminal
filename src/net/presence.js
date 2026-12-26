@@ -1,6 +1,13 @@
 // 지금 이 공간을 같이 보고 있는 사람 수. 누구인지는 모르고 숫자만. 나 혼자면 아무것도 안 보임
 const Here = {
-    id: Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join(''),
+    // 기기마다 하나. 새로고침하거나 창을 두 개 열어도 나를 다른 사람으로 세지 않음
+    id: (() => {
+      const old = jget('meadow-here-id', '');
+      if (/^[a-f0-9]{16}$/.test(old)) return old;
+      const id = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
+      jset('meadow-here-id', id);
+      return id;
+    })(),
     t: 2,
     n: 0,
   },

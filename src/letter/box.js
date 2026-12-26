@@ -168,7 +168,7 @@ function mailboxNear(r) {
   let b = null,
     bd = r;
   for (const p of Props.list)
-    if (p.type === 'mailbox') {
+    if (p.type === 'mailbox' || p.type === 'locks') {
       const d = hypot(p.x - X, p.z - Z);
       if (d < bd) {
         bd = d;

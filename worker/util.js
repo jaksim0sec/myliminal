@@ -15,6 +15,8 @@ const RESERVED = new Set([
   'about',
   'help',
   'login',
+  'privacy',
+  'terms',
 ]);
 export const okName = n => /^[0-9a-z_-]{2,20}$/.test(n) && !RESERVED.has(n);
 export const okId = s => /^[0-9a-z]{4,24}$/.test(s);

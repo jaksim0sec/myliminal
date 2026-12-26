@@ -28,6 +28,8 @@ function homeUI() {
       : '아직 주소가 없어요';
   hEl('Addr').textContent = h ? '/' + Home.name : '만들기';
   hEl('Krow').style.display = hEl('Bye').style.display = h ? '' : 'none';
+  hEl('Out').style.display = h && Home.own ? '' : 'none';
+  hEl('KrowT').textContent = Home.key ? '지금 저장해 두세요. 나중에는 볼 수 없어요' : '잃어버렸으면 새로 받아요';
   hEl('Seen').style.display = Net.on && h ? '' : 'none';
   hEl('SeenN').textContent = (Net.visits || 0).toLocaleString() + '명';
   hEl('Mail').textContent = Mail.list.length ? (unread() ? '새 편지 ' + unread() : Mail.list.length + '통') : '없음';
@@ -76,6 +78,27 @@ hEl('Bell').onclick = async () => {
   bellOn();
 };
 hEl('Krow').onclick = () => keyOpen(openHome);
+// 로그아웃: 이 기기의 로그인과 꾸미던 흔적만 지움. 서버의 공간은 그대로
+let outT = -1e9;
+hEl('Out').onclick = async () => {
+  if (performance.now() - outT > 6000) {
+    outT = performance.now();
+    toast('열쇠가 없으면 다시 들어올 수 없어요. 한 번 더 누르면 나가요');
+    return;
+  }
+  if (Net.dirty > 0) await netPush();
+  const n = Home.name,
+    r = await api('POST', 'w/' + encodeURIComponent(n) + '/out', {}).catch(() => null);
+  if (!r || !r.ok) return toast('인터넷 연결을 확인해 주세요');
+  WORLD.gone = true;
+  Net.dirty = 0;
+  homesDrop(n);
+  for (const k of [HOME_KEY, MAIL_KEY, WORLD.saveKey, SPOT_KEY])
+    try {
+      localStorage.removeItem(k);
+    } catch (_) {}
+  location.assign('/');
+};
 hEl('How').onclick = () => {
   closeSheet();
   coachStart(true);
@@ -104,6 +127,7 @@ document.getElementById('byeGo').onclick = async () => {
   Net.dirty = 0;
   homesDrop(Home.name);
   Home.name = Home.key = '';
+  Home.own = 0;
   for (const k of [HOME_KEY, MAIL_KEY, WORLD.saveKey, SPOT_KEY])
     try {
       localStorage.removeItem(k);

@@ -420,6 +420,7 @@ picIn.onchange = () => {
   im.onload = () => {
     URL.revokeObjectURL(url);
     if (p.type === 'bulbs') hangPhoto(p, im);
+    else if (p.type === 'mural') muralPaint(p, im);
     else easelPaint(p, im, EZ_SRC.get(p.uid)?.style || 'oil');
   };
   im.onerror = () => {

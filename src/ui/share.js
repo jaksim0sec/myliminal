@@ -77,6 +77,7 @@ function shareUI() {
   s.classList.toggle('mine', mine);
   s.classList.toggle('new', !has);
   s.classList.toggle('shot', !!Shr.src);
+  shrEl('K').style.display = Home.key ? '' : 'none'; // 열쇠를 보여 줄 수 있을 때만
   shrEl('H').textContent = mine ? '내 공간 공유' : '이 공간 공유';
   const t = shrEl('Ti');
   t.readOnly = !mine;

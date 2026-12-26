@@ -1,0 +1,110 @@
+/* 물건 서랍: 꼬리표 줄 + 크게 편 칸 */
+#tagRow {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  padding: 0 2px 9px;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+}
+#tagRow::-webkit-scrollbar {
+  display: none;
+}
+.objs #tagRow {
+  display: flex;
+}
+#tagRow * {
+  touch-action: pan-x;
+}
+.tgc,
+#tagF {
+  flex: none;
+  height: 34px;
+  box-sizing: border-box;
+  border-radius: 17px;
+  background: #ffffff24;
+  color: #fff;
+  font: 660 13.5px/34px var(--ft);
+  letter-spacing: -0.02em;
+}
+.tgc {
+  padding: 0 13px;
+  cursor: pointer;
+  text-shadow: 0 1px 2px #0004;
+  -webkit-tap-highlight-color: transparent;
+}
+.tgc.on {
+  background: #fff;
+  color: var(--ink);
+  text-shadow: none;
+}
+#tagF {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 74px;
+  padding: 0 11px;
+  transition: width 0.22s;
+}
+#tagF:focus-within,
+.typing #tagF {
+  width: 170px;
+}
+#tagF svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+#tagQ {
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  color: #fff;
+  background: none;
+  font: 620 16px/1 var(--ft);
+  user-select: text;
+  -webkit-user-select: text;
+}
+#tagQ::placeholder {
+  color: #ffffffb0;
+  font-size: 13.5px;
+}
+#tagNo {
+  padding: 26px 0 34px;
+  text-align: center;
+  font: 580 14px/1.4 var(--ft);
+  opacity: 0.8;
+}
+.objs.full #sheetBody {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  gap: 7px;
+  max-height: min(50dvh, 470px);
+  overflow: hidden auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  padding-bottom: 8px;
+}
+.objs.full #sheetBody .cell {
+  touch-action: pan-y;
+  height: 104px;
+}
+.cell.held {
+  transform: scale(1.06);
+  background: #ffffff4d !important;
+}
+.sheeting:has(#sheet.objs.full) :is(#tools, #jumpBtn) {
+  display: none !important;
+}
+/* 키보드가 올라오면 서랍도 같이 */
+.editing #sheet:has(#tagQ:focus) {
+  bottom: calc(10px + var(--kb, 0px));
+}
+.editing #sheet:has(#tagQ:focus) #sheetTabs {
+  display: none;
+}

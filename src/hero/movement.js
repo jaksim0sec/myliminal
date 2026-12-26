@@ -101,7 +101,7 @@ function update(dt) {
   let distance = hypot(X - oldX, Z - oldZ);
   if (distance > 0.0001) {
     let a = Math.atan2(X - oldX, Z - oldZ) - angle;
-    angle += Math.atan2(sin(a), cos(a)) * (1 - Math.exp(-dt * 18));
+    angle += Math.atan2(sin(a), cos(a)) * (1 - Math.exp(-dt * 11));
     step += (distance * 5.33) / (1 + 0.75 * runK);
   }
   motion = lerp(motion, clamp(distance / Math.max(0.0001, dt * 2.9)), blend);

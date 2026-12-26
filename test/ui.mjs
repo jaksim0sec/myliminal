@@ -58,11 +58,12 @@ async function device(tag, path) {
       }
     },
     // 손가락 하나로 끌기. until이 참이 될 때까지 누르고 있음
-    async drag(from, to, until, ms = 500) {
+    async drag(from, to, until, ms = 500, hold = 0) {
       const cdp = (d.cdp ??= await p.context().newCDPSession(p)),
         send = (type, pt) =>
           cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pt ? [{ x: pt[0], y: pt[1], id: 1 }] : [] });
       await send('touchStart', from);
+      if (hold) await p.waitForTimeout(hold);
       for (let i = 1; i <= 8; i++) {
         await send('touchMove', [from[0] + ((to[0] - from[0]) * i) / 8, from[1] + ((to[1] - from[1]) * i) / 8]);
         await p.waitForTimeout(60);
@@ -122,7 +123,7 @@ try {
         '(r=>[r.x+r.width/2,r.y+r.height/2])(document.querySelector(".cell[aria-label^=돌탑],.cell[aria-label^=이젤]").getBoundingClientRect())',
       ),
       n = await A.run('Props.list.length');
-    await A.drag([x, y], [195, 330], null, 1500);
+    await A.drag([x, y], [195, 330], null, 1500, 600); // 꾹 눌러서 꺼냄
     assert.equal(await A.run('Props.list.length'), n + 1);
     await at('finish');
     await A.tap('#tbDone', 1500);
@@ -137,6 +138,9 @@ try {
     name = 'night-' + (Date.now() % 99999);
     await A.p.fill('#shrTi', '밤의 들판');
     await A.p.fill('#shrN', name);
+    await A.tap('#shrMk', 900);
+    assert.match(await A.run('shrE.textContent'), /동의/); // 동의 전에는 안 만들어짐
+    await A.tap('#shrNew .agr', 500);
     await A.tap('#shrMk', 5000);
     assert.equal(await A.run('location.pathname'), '/' + name);
     key = await A.run('Home.key');
@@ -144,6 +148,41 @@ try {
     assert.equal(await A.run('Sheets.id+getComputedStyle(shrT).display'), 'shrflex');
     await A.shot('1-share');
     await A.tap('#shrX', 2500);
+  });
+  await step('로그인: 기기에 열쇠를 남기지 않고, 저장소가 비워져도 내 공간을 찾음', async () => {
+    await A.until('Net.dirty===0&&!Net.busy');
+    const k = key.replace(/-/g, '').slice(0, 4);
+    const left = () => A.run('JSON.stringify(localStorage)');
+    assert.equal((await left()).includes(k), false);
+    assert.equal((await A.run('document.cookie')).includes('ml_'), false); // 스크립트로는 못 읽음
+    // 사파리가 저장소를 비운 것처럼
+    await A.run('WORLD.gone=true;localStorage.clear();localStorage.setItem("coach-mine","1");localStorage.setItem("coach-walked","1")');
+    await A.p.goto(S.url + '/');
+    await A.p.waitForURL('**/' + name);
+    await A.ready();
+    assert.deepEqual(await A.run('[!!WORLD.guest,Home.name,Home.key,Home.own,Home.title]'), [false, name, '', 1, '밤의 들판']);
+    // 예전 방식(열쇠를 적어 둔 기기)은 한 번에 옮겨짐
+    await A.p.context().clearCookies();
+    await A.run(`WORLD.gone=true;jset(HOME_KEY,{name:'${name}',key:'${key}',title:'x'});localStorage.removeItem(HOMES_KEY)`);
+    await A.p.goto(S.url + '/' + name);
+    await A.ready();
+    assert.deepEqual(await A.run('[!!WORLD.guest,Home.key,Home.own]'), [false, '', 1]);
+    assert.equal((await left()).includes(k), false);
+    // 설정: 열쇠는 다시 볼 수 없고 새로 받기만 있음
+    await A.run('openHome()');
+    await A.wait(1200);
+    await A.shot('1-settings');
+    await A.run('hKrow.click()');
+    await A.wait(1200);
+    await A.shot('1-rekey');
+    await A.tap('#mKn', 2500);
+    const next = await A.run('Home.key');
+    assert.notEqual(next, key);
+    assert.equal(await A.run('mKey.textContent'), next);
+    key = next;
+    await A.shot('1-newkey');
+    await A.run('closeSheet()');
+    await A.wait(900);
   });
   await step('문과 텔레비전 잇기', async () => {
     await A.run('linkOpen(Props.list.find(p=>p.type==="door"))');
@@ -368,6 +407,19 @@ try {
     assert.equal(await A.run('!!Coach.steps'), false);
     await A.until('!coverOn()');
   });
+  await step('새로고침해도 나를 다른 사람으로 세지 않음', async () => {
+    await A.run('Here.t=0');
+    await A.wait(2500);
+    await A.p.reload();
+    await A.ready();
+    await A.run('Here.t=0');
+    await A.wait(2500);
+    const me = await A.run('Here.id'),
+      now = async id =>
+        (await (await fetch(`${S.url}/api/w/${name}/here`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) })).json()).now;
+    await now(me);
+    assert.ok((await A.run('Here.n')) <= 1); // 손님 하나까지만
+  });
   await step('같이 보는 사람 수', async () => {
     await G.run('window.__pause=0;Here.t=0');
     await G.wait(1500);
@@ -400,6 +452,7 @@ try {
     await G.ready();
     await G.wait(3000);
     assert.deepEqual(await G.run('[!!WORLD.guest,Home.name,First.on]'), [false, name, false]);
+    assert.equal((await G.run('JSON.stringify(localStorage)')).includes(key.slice(0, 4)), false);
   });
   await step('꾸미기: 빈 곳을 끌면 시점만 돌고 자리는 그대로', async () => {
     await G.run('setEdit(true)');
@@ -423,10 +476,22 @@ try {
     await G.run('setEdit(true);Edit.focus=[ZONE.x,ZONE.z+3]');
     await G.wait(2500);
     await G.tap('#sheetTabs [data-t=obj]', 2500);
-    await G.tap('.cell[aria-label="카페 펼치기"]', 2000);
+    assert.equal(await G.run('sheet.classList.contains("full")'), true);
+    await G.tap('.tgc[data-k="카페"]', 900);
+    const shown = () => G.run('Drawer.cells.filter(q=>q.el.offsetWidth).map(q=>q.id).join()');
+    assert.match(await shown(), /table/);
+    assert.doesNotMatch(await shown(), /mailbox|crt/);
+    await G.shot('6-tags');
+    await G.p.fill('#tagQ', '기차');
+    await G.wait(400);
+    assert.equal(await shown(), 'train'); // 꼬리표를 켜 뒀어도 전체에서, 다른 말로 찾아도 나옴
+    await G.p.fill('#tagQ', '');
+    await G.run('document.activeElement.blur()');
+    await G.tap('.tgc[data-k="카페"]', 900);
     const n = await G.run('Props.list.length');
     await G.tap('.cell[aria-label="긴 테이블 놓기"]', 2500);
     assert.deepEqual(await G.run('[Props.list.length,Edit.sel.type]'), [n + 1, 'table']); // 같은 터치로 두 개가 놓이지 않음
+    assert.ok((await G.run('hypot(Edit.sel.x-Edit.focus[0],Edit.sel.z-Edit.focus[1])')) < 6.5); // 보는 곳 가까이에 놓임
     await G.shot('6-table');
     const ride = await G.run(`(()=>{const t=Edit.sel,l=Props.add('lamp',t.x+3,t.z+3);moveProp(l,t.x+.2,t.z);const a=l.h;
       moveProp(t,t.x-.6,t.z+.3);Props.update(t,{yaw:t.yaw+1});const b=!!topUnder(l,l.x,l.z),d=JSON.stringify(Props.dump());Props.load(JSON.parse(d));
@@ -437,11 +502,25 @@ try {
     await G.until('Net.dirty===0&&!Net.busy');
     const w = await (await fetch(`${S.url}/api/w/${name}`)).json(),
       id = await G.run('imId');
-    assert.equal(w.props.find(p => p.id === 'bulbs').m.ims[0], id);
+    assert.ok(w.props.some(p => p.id === 'bulbs' && p.m?.ims?.[0] === id));
+    assert.equal((await fetch(`${S.url}/api/w/${name}/p/${id}`)).status, 200);
+  });
+  await step('그림 벽: 사진이 벽에 그려지고 다른 사람도 봄', async () => {
+    await G.run(`(()=>{const k=document.createElement('canvas');k.width=300;k.height=200;const z=k.getContext('2d');z.fillStyle='#fff';z.fillRect(0,0,300,200);z.fillStyle='#c33';z.fillRect(90,50,120,100);
+      window.muT=Props.add('mural',X+.5,Z-4,{yaw:0});muralPaint(muT,k)})()`);
+    await G.until('!muT._live&&muT.meta.img', 90000);
+    await G.run('netPush()'); // 저장은 잠깐 모았다가 하므로 바로 보내게 함
+    await G.until('Net.dirty===0&&!Net.busy');
+    await G.shot('6-mural');
+    const id = await G.run('muT.meta.img'),
+      w = await (await fetch(`${S.url}/api/w/${name}`)).json();
+    assert.ok(w.props.some(p => p.id === 'mural' && p.m.img === id));
     assert.equal((await fetch(`${S.url}/api/w/${name}/p/${id}`)).status, 200);
   });
   await step('넘겨받기 링크: 낯선 기기에 모습과 공간이 이어짐', async () => {
+    await G.run('passGet()');
     const url = await G.run('bringURL()');
+    assert.equal(decodeURIComponent(atob(url.split('#bring=')[1].replace(/-/g, '+').replace(/_/g, '/'))).includes('"key"'), false); // 열쇠는 링크에 없음
     const N = await device('새 브라우저', '/' + name + url.slice(url.indexOf('#')));
     assert.equal(await N.run('location.hash'), '');
     assert.deepEqual(await N.run('[Look.mat,Home.name]'), [await G.run('Look.mat'), '']);

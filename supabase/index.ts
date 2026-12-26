@@ -64,9 +64,14 @@ Deno.serve(async req => {
       authorization: h.get('x-owner') || '',
       'content-type': 'application/json',
     });
+    if (h.has('x-ml-cookie')) headers.set('x-ml-cookie', h.get('x-ml-cookie'));
     if (h.has('x-browser-origin')) headers.set('origin', h.get('x-browser-origin'));
     const input = new Request(origin + path, { method: req.method, headers, body: req.body });
+    const [OPERATOR, CONTACT, DB_REGION] = decodeURIComponent(h.get('x-who') || '').split('\n');
     const env = {
+      OPERATOR,
+      CONTACT,
+      DB_REGION,
       DB: { prepare, batch },
       SALT: h.get('x-edge-secret'),
       ADMIN_KEY: h.get('x-admin-key'),
@@ -84,7 +89,13 @@ Deno.serve(async req => {
       await worker.scheduled(null, env);
       return new Response('ok');
     }
-    return await worker.fetch(input, env, ctx);
+    const r = await worker.fetch(input, env, ctx),
+      set = r.headers.getSetCookie();
+    if (!set.length) return r;
+    // 중간에서 쿠키 머리말이 사라져도 닿도록 따로도 실어 보냄
+    const q = new Response(r.body, r);
+    q.headers.set('x-ml-set', encodeURIComponent(JSON.stringify(set)));
+    return q;
   } catch (e) {
     console.error(e.code, e.name);
     return Response.json({ error: 'unavailable', code: e.code }, { status: 503 });

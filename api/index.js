@@ -4,11 +4,12 @@ const CSP = [
   "worker-src 'self' blob:",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",
-  "img-src 'self' data: blob: https:",
+  "img-src 'self' data: blob: https://*.mzstatic.com https://*.kakaocdn.net",
   "connect-src 'self' data: blob: https://*.kakao.com",
   'frame-src https://www.youtube-nocookie.com',
   "object-src 'none'",
   "base-uri 'none'",
+  "frame-ancestors 'none'",
   "form-action 'self' https://*.kakao.com",
 ].join('; ');
 export default async function handler(req, res) {
@@ -35,6 +36,13 @@ export default async function handler(req, res) {
     'x-owner': req.headers.authorization || '',
     'x-client': (req.headers['x-vercel-forwarded-for'] || req.headers['x-forwarded-for'] || '').split(',')[0],
     'x-kakao': process.env.KAKAO_JS_KEY || '',
+    'x-who': encodeURIComponent([process.env.OPERATOR || '', process.env.CONTACT || '', process.env.DB_REGION || ''].join('\n')),
+    // 로그인 쿠키만 골라서 넘김
+    'x-ml-cookie': (req.headers.cookie || '')
+      .split(';')
+      .filter(c => /^\s*ml_/.test(c))
+      .join(';')
+      .slice(0, 4000),
   };
   if (req.headers.origin) headers['x-browser-origin'] = req.headers.origin;
   let body;
@@ -60,6 +68,8 @@ export default async function handler(req, res) {
   }
   for (const k of ['cache-control', 'referrer-policy', 'x-content-type-options', 'content-security-policy', 'content-type'])
     if (r.headers.has(k)) res.setHeader(k, r.headers.get(k));
+  const cookies = r.headers.has('x-ml-set') ? JSON.parse(decodeURIComponent(r.headers.get('x-ml-set'))) : r.headers.getSetCookie();
+  if (cookies.length) res.setHeader('set-cookie', cookies);
   if (!path.startsWith('/api/') && !path.startsWith('/og/') && !path.includes('.') && (r.ok || r.status === 404)) {
     res.setHeader('content-type', 'text/html; charset=utf-8');
     res.setHeader('content-security-policy', CSP);
