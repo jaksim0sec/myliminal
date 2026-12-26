@@ -53,13 +53,16 @@ function netWorldReady() {
     makerSet(w && w.spot, w && w.look, w && w.face);
     guestSpawn();
   } else if (w && !WORLD.guest) {
-    if (w.look) {
+    // 남의 공간에서 갈아입고 왔으면 그 모습이 새것. 서버 것으로 덮지 않고 올려 보냄
+    const mineNew = !!jget(LOOK_NEW, 0);
+    if (mineNew) netDirty();
+    if (w.look && !mineNew) {
       setLook(cleanLook(w.look), true);
       try {
         localStorage.setItem('meadow-spirit-v1', JSON.stringify(Look));
       } catch (_) {}
     }
-    if (w.face) {
+    if (w.face && !mineNew) {
       const im = new Image();
       im.onload = () => {
         fx.clearRect(0, 0, FN, FN);

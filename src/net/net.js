@@ -28,7 +28,7 @@ const NM = document.querySelector('meta[name="w"]'),
 async function api(m, path, body, auth) {
   const h = {};
   if (body !== undefined) h['content-type'] = 'application/json';
-  if (auth) h.authorization = 'Bearer ' + Home.key;
+  if (auth) h.authorization = 'Bearer ' + (typeof auth === 'string' ? auth : Home.key);
   const r = await fetch('/api/' + path, { method: m, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
   let j = null;
   try {
@@ -64,7 +64,12 @@ async function netPush() {
       f = b.face;
     if (f === Net.faceSent) delete b.face;
     const r = await api('PUT', wpath(), b, true);
-    if (r.ok) Net.faceSent = f;
+    if (r.ok) {
+      Net.faceSent = f;
+      try {
+        localStorage.removeItem(LOOK_NEW);
+      } catch (_) {}
+    }
     if (r.code === 401) toast('열쇠가 맞지 않아서 저장하지 못했어요');
     else if (!r.ok) Net.dirty = 15;
   } catch (_) {

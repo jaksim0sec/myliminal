@@ -59,10 +59,10 @@ function update(dt) {
   targetTilt = clamp(targetTilt + ((keys.f ? 1 : 0) - (keys.t ? 1 : 0)) * dt, -0.09, 1.44);
   if (keys.q || keys.e || keys.t || keys.f) lastCam = performance.now();
   const fwd = m > 0.04 ? clamp(-z / m, 0, 1) : 0;
-  if (m > 0.04 && motion > 0.15 && !panelOpen && performance.now() - lastCam > 2500) {
+  if (m > 0.04 && motion > 0.15 && !panelOpen && !UI.editMode && performance.now() - lastCam > 2500) {
     const k = 1 - Math.exp(-dt * 1.6 * motion * (0.25 + 0.75 * fwd));
     targetYaw += wrapA(angle + PI - targetYaw) * k;
-    targetTilt = lerp(targetTilt, UI.editMode ? (B3.on ? PLAN_TILT : EDIT_TILT) : restTilt(REC_TILT), k);
+    targetTilt = lerp(targetTilt, restTilt(REC_TILT), k);
     zoom = lerp(zoom, 1, k * 0.6);
     walkedAt = performance.now();
   } else if (walkedAt > lastCam && !panelOpen && !UI.editMode && !Cam.on) {

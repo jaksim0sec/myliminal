@@ -35,14 +35,14 @@ function editSelect(p) {
   if (ch && isStruct(p)) selChips.scrollLeft = 0;
   else if (ch) {
     selChips.scrollLeft = 0;
-    const lim = innerHeight - deckH - 130,
+    const lim = innerHeight - deckH - 74,
       L = isStruct(p) && !p.meta.inf ? (p._hl || 0) + 0.35 : 0,
       ys = (L ? [L, -L] : [0])
         .map(d => project([p.x + sin(p.yaw) * d, p.y + 0.2, p.z + cos(p.yaw) * d]))
         .filter(Boolean)
         .map(q => q.y),
       y = Math.max(...ys);
-    if (y > lim) editPan(0, Math.max(-300, lim - 40 - y));
+    if (y > lim) editPan(0, Math.max(-300, lim - 10 - y));
   }
 } // 아래 판에 가려질 자리면 화면을 올림 (구조물은 앞쪽 손잡이까지)
 function buildChips() {
@@ -296,10 +296,10 @@ addEventListener(
   },
   { capture: true },
 );
-// 편집 모드 카메라·캐릭터 조작
-//   한 손가락: 캐릭터를 끌면 캐릭터만 이동, 소품을 끌면 소품 이동, 빈 곳은 아무것도 안 함(탭=선택 해제)
-//   두 손가락: 같이 끌면 카메라 이동, 벌리면 줌, 비틀면 회전
-//   마우스: 빈 곳 왼쪽 드래그 = 카메라 이동, 오른쪽 드래그 = 회전, 휠 = 줌
+// 편집 모드 카메라·캐릭터 조작. 보통 때와 같은 손짓: 빈 곳을 끌면 둘러봄
+//   한 손가락: 물건을 끌면 물건이, 정령을 끌면 정령이, 빈 곳을 끌면 시점이 돌아감 (탭=선택 해제)
+//   두 손가락: 같이 끌면 자리 이동, 벌리면 줌
+//   마우스: 왼쪽 드래그 = 둘러보기, 오른쪽 드래그 = 자리 이동, 휠 = 줌
 function editPan(dx, dy) {
   const f = Edit.focus;
   if (!f) return;
@@ -317,28 +317,25 @@ function editPan(dx, dy) {
 }
 function editCamMove(a, e) {
   const x = e.clientX,
-    y = e.clientY;
-  if (a.touch) {
-    const o = [...contacts.values()].find(v => v !== a && v.touch && !v.prop && !v.heroDrag);
-    if (o) {
-      const d0 = hypot(a.x - o.x, a.y - o.y),
-        d1 = hypot(x - o.x, y - o.y);
-      if (d0 > 1) zoom = clamp((zoom * d1) / d0, 0.27, 2.7);
-      targetYaw += wrapA(Math.atan2(y - o.y, x - o.x) - Math.atan2(a.y - o.y, a.x - o.x));
-      editPan((x - a.x) / 2, (y - a.y) / 2);
-      lastCam = performance.now();
-    } else if (!a.hint && hypot(x - a.sx, y - a.sy) > 50) {
-      a.hint = 1;
-      hintOnce('two', '두 손가락으로 화면을 움직여요');
-    }
-    a.x = x;
-    a.y = y;
-    return true;
-  }
-  if (a.btn === 2) return false;
-  editPan(x - a.x, y - a.y);
+    y = e.clientY,
+    ox = a.x,
+    oy = a.y,
+    o = a.touch ? [...contacts.values()].find(v => v !== a && v.touch && !v.prop && !v.heroDrag) : null;
   a.x = x;
   a.y = y;
+  if (o) {
+    const d0 = hypot(ox - o.x, oy - o.y),
+      d1 = hypot(x - o.x, y - o.y);
+    if (d0 > 1) zoom = clamp((zoom * d1) / d0, 0.27, 2.7);
+    editPan((x - ox) / 2, (y - oy) / 2);
+    a.two = o.two = true;
+  } else if (a.btn === 2) editPan(x - ox, y - oy);
+  else if (!a.two) {
+    // 두 손가락을 떼는 순간 남은 손가락 때문에 화면이 휙 돌지 않도록 a.two 는 떼기 전까지 쉼
+    B3.fit = null;
+    targetYaw -= (x - ox) * 0.006;
+    targetTilt = clamp(targetTilt + (y - oy) * 0.005, 0.06, 1.44);
+  }
   lastCam = performance.now();
   return true;
 }

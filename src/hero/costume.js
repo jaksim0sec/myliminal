@@ -60,7 +60,7 @@ vec3 bump(vec3 N,float h,float strength){vec3 dx=dFdx(viewP),dy=dFdy(viewP);vec3
 vec3 studio(vec3 d){d=normalize(d);vec3 c=mix(vec3(.22,.26,.30),vec3(.87,.90,.93),smoothstep(-.75,.75,d.y));float panel=smoothstep(.0,.045,dot(d,normalize(vec3(.86,.0,.5))))*smoothstep(.0,.045,dot(d,normalize(vec3(-.2,.0,.98))))*smoothstep(.0,.045,dot(d,normalize(vec3(0,.94,-.34))))*smoothstep(.0,.045,dot(d,normalize(vec3(0,-.63,.78))));float strip=smoothstep(.94,.985,dot(d,normalize(vec3(.8,.15,.4))));float back=smoothstep(.78,.97,dot(d,normalize(vec3(.2,.6,-.8))));return c+vec3(3.0,2.9,2.7)*panel+vec3(1.3,1.5,1.7)*strip+vec3(.7,.8,1.)*back;}
 uniform float foc;void main(){vec3 N=normalize(normal),P=obj;vec3 V=vec3(0,0,1),L=sunLc,F=normalize(vec3(.75,.12,.55));float coarse=fb(P*24.),fine=fb(P*210.);vec3 base=vec3(.83,.81,.78);float rough=.62,h=0.,strength=0.;float fiber=0.;
 if(material<.5){float m=fb(P*105.);base=mix(vec3(.035,.105,.006),vec3(.25,.49,.045),clamp(.32+coarse*.7+(m-.5)*.72,0.,1.));h=m;strength=.0022*detail;rough=.91;fiber=.4;}
-else if(material<1.5){float nv=max(dot(N,V),0.);float fres=.04+.96*pow(1.-nv,5.);float dep=max(-vEye.z,.1);vec2 asp=vec2(scRes.y/scRes.x,1.);float rr=.307*foc/dep*.5;vec2 suv=gl_FragCoord.xy/scRes;vec2 o=-N.xy*rr*asp*(.32+.25*(1.-nv));vec2 ca=N.xy*rr*asp*.03*(1.-nv);vec3 bg=vec3(texture(bgScene,suv+o+ca).r,texture(bgScene,suv+o).g,texture(bgScene,suv+o-ca).b);bg=mix(bg,vec3(dot(bg,vec3(.33))),.08)*vec3(.95,.98,1.02);bg=mix(bg,bg*mix(vec3(1.),matDye.rgb*1.25,.85)+matDye.rgb*.05,matDye.a);vec3 R=reflect(-V,N);vec3 envc=mix(skyHc,skyZc,smoothstep(-.2,.8,R.y));float rl=max(dot(R,sunLc),0.);float sh=charShadow(vEye);vec3 col=bg*(1.-fres*.9)+envc*fres*.85+litCc*(pow(rl,260.)*5.+pow(rl,30.)*.18)*sh;col=mix(col,mix(vec3(.93,.96,1.),matDye.rgb,matDye.a*.8)*mix(envTint,vec3(1.),.35),.13+.3*pow(1.-nv,2.));float edge=smoothstep(.62,.10,nv);col*=mix(vec3(1.),vec3(.60,.70,.78),edge*.75);col=mix(col,col*col*(1.25-.25*col),.35);col+=vec3(.85,.92,1.)*(exp(-pow((nv-.16)/.07,2.))*.16+smoothstep(.93,.97,dot(N,normalize(vec3(-.45,.42,.79))))*.35);col*=mix(1.,earContact(P),.25)*mix(1.,accessoryAO,.5);{vec4 fk=inkAt(P);col=col*(1.-fk.a)+fk.rgb*mix(envTint,vec3(1.),.25)*(.72+.38*max(dot(N,sunLc),0.)*sh);}gNoTint=1.;gl_FragColor=vec4(col,1.);return;}
+else if(material<1.5){float nv=max(dot(N,V),0.);float fres=.04+.96*pow(1.-nv,5.);float dep=max(-vEye.z,.1);vec2 asp=vec2(scRes.y/scRes.x,1.);float rr=.307*foc/dep*.5;vec2 suv=gl_FragCoord.xy/scRes;vec2 o=-N.xy*rr*asp*(.32+.25*(1.-nv));vec2 ca=N.xy*rr*asp*.03*(1.-nv);vec3 bg=vec3(texture(bgScene,suv+o+ca).r,texture(bgScene,suv+o).g,texture(bgScene,suv+o-ca).b);bg=mix(bg,vec3(dot(bg,vec3(.33))),.08)*vec3(.95,.98,1.02);bg=mix(bg,bg*mix(vec3(1.),matDye.rgb*1.25,.85)+matDye.rgb*.05,matDye.a);vec3 R=reflect(-V,N);vec3 envc=mix(skyHc,skyZc,smoothstep(-.2,.8,R.y));float rl=max(dot(R,sunLc),0.);float sh=charShadow(vEye);vec3 col=bg*(1.-fres*.9)+envc*fres*1.05+litCc*(pow(rl,260.)*6.+pow(rl,30.)*.30)*sh;col=mix(col,mix(vec3(.93,.96,1.),matDye.rgb,matDye.a*.8)*mix(envTint,vec3(1.),.35),.20+.36*pow(1.-nv,2.));float edge=smoothstep(.62,.10,nv);col*=mix(vec3(1.),vec3(.42,.54,.66),edge*.9);col=mix(col,col*col*(1.25-.25*col),.35);col+=vec3(.85,.92,1.)*mix(envTint,vec3(1.),.4)*(exp(-pow((nv-.13)/.08,2.))*.46+exp(-pow((nv-.34)/.05,2.))*.10+smoothstep(.92,.965,dot(N,normalize(vec3(-.45,.42,.79))))*.48);col*=mix(1.,earContact(P),.25)*mix(1.,accessoryAO,.5);{vec4 fk=inkAt(P);col=col*(1.-fk.a)+fk.rgb*mix(envTint,vec3(1.),.25)*(.72+.38*max(dot(N,sunLc),0.)*sh);}gNoTint=1.;gl_FragColor=vec4(col,1.);return;}
 else if(material<2.5){vec3 Q=vec3(.966*P.x+.259*P.y,-.259*P.x+.966*P.y,P.z);float a=atan(Q.z,Q.x);float row=Q.y*12.*detail+a/6.283185;float u=fract(row)*2.-1.;float tw=a*33.+floor(row)*2.37+.12*sin(a*7.);float ht=-.14;float ply=0.;for(int k=0;k<3;k++){float t=tw+float(k)*2.094395;float cx=.48*cos(t),cz=.48*sin(t);float d=(u-cx)/.49;float surf=cz+.49*sqrt(max(0.,1.-d*d));float cover=1.-smoothstep(.93,1.03,abs(d));surf=mix(-.14,surf,cover);if(surf>ht){ht=surf;ply=float(k);}}float valley=smoothstep(-.12,.22,ht);float fibril=noise(vec3(a*235.,row*17.,P.y*190.));float silk=.5+.5*sin(a*210.+row*6.283*9.);h=ht*.78+.025*fibril+.018*silk;strength=.010;rough=.88;fiber=.48;base=mix(vec3(.39,.32,.25),vec3(.94,.87,.77),.26+.74*valley)*(.92+.10*fibril+.035*ply);base*=.94+.10*smoothstep(-.1,.8,ht);}
 else if(material<3.5){float c=fb(P*34.);float loops=fb(P*79.+vec3(c*3.));h=smoothstep(.25,.76,c*.76+loops*.24);strength=.0035*detail;rough=.92;fiber=.45;base=mix(vec3(.65,.59,.51),vec3(.99,.96,.90),.45+.55*h);}
 else if(material<4.5){vec3 q=P*26.*detail;vec3 warp=vec3(noise(P*51.+vec3(9.,1.,7.)),noise(P*54.+vec3(3.,8.,2.)),noise(P*49.+vec3(5.,2.,9.)));q+= (warp-.5)*.42;float e=cells(q);float grain=smoothstep(.015,.23,e);float broad=pow(grain,.67);float pores=pow(noise(P*190.),5.);float wrinkles=fb(P*98.+warp*4.);h=.92*broad+.055*wrinkles-.025*pores;strength=.0025;rough=mix(.47,.65,1.-grain)+.04*(fine-.5);base=mix(vec3(.39,.30,.23),vec3(.77,.65,.52),.60+.19*coarse+.13*grain);base*=.98+.035*wrinkles-.025*pores;}
@@ -126,6 +126,40 @@ else{col=base*(.55+.52*ndl+.14*nf)*(.97+.03*max(dot(NN,V),0.))+vec3(brdf*ndl*.08
     return b;
   }
   const loc = ['p', 'n'].map(k => gl.getAttribLocation(prog, k));
+  // 멀리서 볼 때 쓰는 가벼운 모양: 가까운 점끼리 한 점으로 합치고 납작해진 세모를 버림. 정점은 원래 것을 같이 씀
+  function lighter(p, idx, cell) {
+    const seen = new Map(),
+      to = new Uint16Array(p.length / 3),
+      out = [];
+    for (let i = 0; i < to.length; i++) {
+      const k =
+        (Math.round(p[i * 3] / cell) + 512) * 1048576 +
+        (Math.round(p[i * 3 + 1] / cell) + 512) * 1024 +
+        Math.round(p[i * 3 + 2] / cell) +
+        512;
+      let f = seen.get(k);
+      if (f === undefined) seen.set(k, (f = i));
+      to[i] = f;
+    }
+    const had = new Set();
+    for (let i = 0; i < idx.length; i += 3) {
+      const a = to[idx[i]],
+        b = to[idx[i + 1]],
+        c = to[idx[i + 2]];
+      if (a === b || b === c || a === c) continue;
+      const lo = Math.min(a, b, c),
+        hi = Math.max(a, b, c),
+        k = (lo * 65536 + a + b + c - lo - hi) * 65536 + hi;
+      if (had.has(k)) continue;
+      had.add(k);
+      out.push(a, b, c);
+    }
+    return { i: buf(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(out)), count: out.length };
+  }
+  const lods = (p, i) => [lighter(p, i, 0.018), lighter(p, i, 0.034), lighter(p, i, 0.06)];
+  // 화면에 보이는 머리 반지름(픽셀)에 맞는 것을 고름
+  const headPx = () => ((0.307 * env.foc) / Math.max(0.1, -pivot[2])) * 0.5 * env.scRes[1],
+    pick = d => (d.lod && headPx() < 130 ? d.lod[headPx() < 62 ? 1 : 0] : d);
   const draws = [];
   let rng = 823771;
   function rand() {
@@ -212,6 +246,7 @@ else{col=base*(.55+.52*ndl+.14*nf)*(.97+.03*max(dot(NN,V),0.))+vec3(brdf*ndl*.08
       n: buf(gl.ARRAY_BUFFER, nn),
       i: buf(gl.ELEMENT_ARRAY_BUFFER, ii),
       count,
+      lod: lods(pp, ii),
       fib: fibers(pp, nn, ii, draws.length === 0 ? 38000 : 6500),
     });
   }
@@ -298,7 +333,7 @@ else{col=base*(.55+.52*ndl+.14*nf)*(.97+.03*max(dot(NN,V),0.))+vec3(brdf*ndl*.08
     for (let j = 0; j < draws.length; j++) {
       if (j > 0 && !exploded && !bare && activeAccessory === 'headphones') continue;
       const d = draws[j],
-        num = Math.floor(d.fib.num * [0.24, 0.6, 1][quality] * (material === 6 ? 1 : 0.78));
+        num = Math.floor(d.fib.num * [0.24, 0.6, 1][quality] * (material === 6 ? 1 : 0.78) * (headPx() < 62 ? 0.4 : headPx() < 130 ? 0.7 : 1));
       gl.uniform1f(tu.offset, exploded ? [0, -0.45, 0.45][j] : 0);
       gl.uniform1f(tu.earAO, !exploded && j !== 0 ? 1 : 0);
       if (inst) {
@@ -456,7 +491,7 @@ else{col=base*(.55+.52*ndl+.14*nf)*(.97+.03*max(dot(NN,V),0.))+vec3(brdf*ndl*.08
         for (const m in model.tex)
           if (!accessoryTextures[m]) accessoryTextures[m] = [await accTex(model.tex[m][0]), await accTex(model.tex[m][1])];
         for (const x of model.parts) {
-          const q = { mat: x.mat, count: x.count, i: buf(gl.ELEMENT_ARRAY_BUFFER, x.i) };
+          const q = { mat: x.mat, count: x.count, i: buf(gl.ELEMENT_ARRAY_BUFFER, x.i), lod: lods(x.p, x.i) };
           for (const k of ['p', 'n', 'uv', 'ao']) q[k] = buf(gl.ARRAY_BUFFER, x[k]);
           next.push(q);
         }
@@ -503,8 +538,9 @@ else{col=base*(.55+.52*ndl+.14*nf)*(.97+.03*max(dot(NN,V),0.))+vec3(brdf*ndl*.08
         gl.enableVertexAttribArray(al[k]);
         gl.vertexAttribPointer(al[k], size, gl.FLOAT, false, 0, 0);
       }
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, d.i);
-      gl.drawElements(gl.TRIANGLES, d.count, gl.UNSIGNED_SHORT, 0);
+      const e = pick(d);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e.i);
+      gl.drawElements(gl.TRIANGLES, e.count, gl.UNSIGNED_SHORT, 0);
     }
     for (const k of Object.values(al)) gl.disableVertexAttribArray(k);
   }
@@ -547,8 +583,9 @@ else{col=base*(.55+.52*ndl+.14*nf)*(.97+.03*max(dot(NN,V),0.))+vec3(brdf*ndl*.08
         gl.enableVertexAttribArray(loc[k]);
         gl.vertexAttribPointer(loc[k], 3, gl.FLOAT, false, 0, 0);
       }
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, d.i);
-      gl.drawElements(gl.TRIANGLES, d.count, gl.UNSIGNED_SHORT, 0);
+      const e = pick(d);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e.i);
+      gl.drawElements(gl.TRIANGLES, e.count, gl.UNSIGNED_SHORT, 0);
     }
     gl.disableVertexAttribArray(aoLoc);
     drawAccessories();
@@ -617,8 +654,9 @@ else{col=base*(.55+.52*ndl+.14*nf)*(.97+.03*max(dot(NN,V),0.))+vec3(brdf*ndl*.08
     const one = d => {
       gl.bindBuffer(gl.ARRAY_BUFFER, d.p);
       gl.vertexAttribPointer(spP, 3, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, d.i);
-      gl.drawElements(gl.TRIANGLES, d.count, gl.UNSIGNED_SHORT, 0);
+      const e = d.lod[2]; // 그림자는 늘 가벼운 모양으로
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e.i);
+      gl.drawElements(gl.TRIANGLES, e.count, gl.UNSIGNED_SHORT, 0);
     };
     for (let j = 0; j < draws.length; j++) {
       if (j > 0 && !bare && activeAccessory === 'headphones') continue;

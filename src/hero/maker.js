@@ -73,9 +73,8 @@ function makerSet(s, look, face) {
   bakedOff = [99, 99];
 }
 function makerMesh(t) {
-  const s = [X, Z, HY, angle, sit, step, motion, Look, LK, headW, headYaw, turnV, bobT, Jump.air, Jump.k, Jump.land],
-    sa = A;
-  A = [];
+  const s = [X, Z, HY, angle, sit, step, motion, Look, LK, headW, headYaw, turnV, bobT, Jump.air, Jump.k, Jump.land];
+  let v0;
   X = Mk.x;
   Z = Mk.z;
   HY = Mk.y = structTop(Mk.x, Mk.z, Mk.y, landAt(Mk.x, Mk.z));
@@ -91,12 +90,10 @@ function makerMesh(t) {
   Jump.k = 0;
   Jump.land = 9;
   try {
-    spirit(t * 0.72 + 4.7);
+    v0 = spirit(t * 0.72 + 4.7);
   } finally {
     Mk.head = headW;
     Mk.yaw = headYaw + 0.1 * sin(t * 0.23) + 0.06 * sin(t * 0.41 + 2);
-    const v0 = new Float32Array(A);
-    A = sa;
     [X, Z, HY, angle, sit, step, motion, Look, LK, headW, headYaw, turnV, bobT, Jump.air, Jump.k, Jump.land] = s;
     Mk.buf = Mk.buf || g.createBuffer();
     g.bindBuffer(g.ARRAY_BUFFER, Mk.buf);
@@ -109,7 +106,8 @@ function makerFrame(t) {
   const d = hypot(Mk.x - cx, Mk.z - cz);
   Mk.see = d < 60;
   if (!Mk.see && Mk.n) return;
-  if (d < 18 || !Mk.n || (Mk.f = (Mk.f || 0) + 1) % 8 === 0) makerMesh(t);
+  Mk.f = (Mk.f || 0) + 1;
+  if (!Mk.n || Mk.f % (d < 5 ? 1 : d < 18 ? 3 : 10) === 0) makerMesh(t);
 }
 let mkBall = null;
 function makerBake() {

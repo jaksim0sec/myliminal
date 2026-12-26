@@ -1,21 +1,12 @@
 // 프레임 렌더 순서
 const pad = n => String(Math.floor(n)).padStart(2, '0');
 let lastClock = '';
+const glassEls = document.querySelectorAll('[data-glass]');
 function frame(ms) {
   let t = ms * 0.001,
     raw = t - t0,
     dt = clamp(raw, 0, 0.066);
   t0 = t;
-  if (raw > 0 && raw < 0.1 && pacedFps >= 55) ema = lerp(ema, raw * 1000, 0.06);
-  if (t - lastAdj > 1.6 && t > 4) {
-    if (ema > 21 && rs > 0.55) {
-      rs = Math.max(0.55, rs - 0.1);
-      lastAdj = t;
-    } else if (ema < 12.5 && rs < 1) {
-      rs = Math.min(1, rs + 0.1);
-      lastAdj = t;
-    }
-  }
   update(dt);
   if (SHOT && SHOT.fix) SHOT.fix();
   mornFrame(dt);
@@ -69,7 +60,7 @@ function frame(ms) {
     document.getElementById('clock').textContent = clock;
   }
 
-  let od = Math.min(devicePixelRatio || 1, 2),
+  let od = Math.min(devicePixelRatio || 1, Perf.q.dpr),
     cw = Math.round(c.clientWidth * od),
     ch = Math.round(c.clientHeight * od);
   if (SHOT) {
@@ -80,24 +71,19 @@ function frame(ms) {
     c.width = cw;
     c.height = ch;
   }
-  let base = SHOT ? 1 : Math.min(1, Math.sqrt(1.75e6 / (cw * ch)));
+  let base = SHOT ? 1 : Math.min(1, Math.sqrt(Perf.q.px / (cw * ch)));
   const W0 = Math.max(16, Math.round(cw * base)),
     H0 = Math.max(16, Math.round(ch * base));
-  targets(W0, H0);
-  rsC = SHOT ? 1 : lerp(rsC, rs, 1 - Math.exp(-dt * 1.1));
+  targets(W0, H0, SHOT ? 4 : Perf.q.aa);
   const hideMe = Cam.on && Cam.hide;
-  const w = Math.max(16, Math.round(W0 * rsC)),
-    h = Math.max(16, Math.round(H0 * rsC));
+  const w = W0,
+    h = H0;
   const lampC = [0, 0, 0];
   const amb = pal.amb,
     matId = +Look.mat;
   makerFrame(t);
-  A = [];
-  spirit(heroTime(t));
-  if (hideMe) A = [];
-  const bodyVerts = new Float32Array(A),
-    bodyN = bodyVerts.length / 9;
-  A = [];
+  const bodyVerts = spirit(heroTime(t)),
+    bodyN = hideMe ? 0 : bodyVerts.length / 9;
   g.bindBuffer(g.ARRAY_BUFFER, dyn);
   g.bufferData(g.ARRAY_BUFFER, bodyVerts, g.STREAM_DRAW);
   const pv = camPos(headW),
@@ -234,7 +220,7 @@ function frame(ms) {
       draw(tile.land);
       if (tile.plants) {
         let d = hypot(tile.i * 8 + 4 - X, tile.j * 8 + 4 - Z),
-          keep = lerp(1, 0.4, smooth(11, 20, d)) * lerp(0.75, 1, smooth(0.62, 0.92, rsC));
+          keep = lerp(1, 0.4, smooth(11, 20, d)) * Math.min(1, Perf.q.grass / tile.q);
         g.uniform1f(u('grow'), smooth(0, 1, (performance.now() - tile.born) / 900));
         draw(tile.plants, 4, Math.floor((tile.plants[1] * keep) / 3) * 3);
       }
@@ -331,18 +317,18 @@ function frame(ms) {
     GX = new Float32Array(24);
   {
     let si = 0;
-    for (const el of document.querySelectorAll('[data-glass]')) {
+    for (const el of glassEls) {
       if (si > 11 || SHOT) break;
+      // 안 보이는 것은 크기만 보고 바로 넘김 (매 장면 모양을 다 물어보면 느림)
+      const r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2 || r.top > innerHeight || r.bottom < 0) continue;
       if (
         ((panelOpen || Cam.on || Sheets.id) && el.closest('#topbar')) ||
         ((el.id === 'bubBox' || el.id === 'ltbBox') && +getComputedStyle(el.parentNode).opacity < 0.3)
       )
         continue;
-      const r = el.getBoundingClientRect(),
-        cs0 = getComputedStyle(el),
-        op = +cs0.opacity;
-      if (op < 0.05 || cs0.visibility === 'hidden' || r.top > innerHeight || r.bottom < 0 || r.width < 2 || r.height < 2)
-        continue;
+      const cs0 = getComputedStyle(el);
+      if (+cs0.opacity < 0.05 || cs0.visibility === 'hidden') continue;
       GA.set([(r.left - cr.left) * k, (cr.bottom - r.bottom) * k, r.width * k, r.height * k], si * 4);
       GR[si] = Math.min(parseFloat(el.dataset.glass) || r.height / 2, r.height / 2, r.width / 2) * k;
       if (el.dataset.gx) GX.set(el.dataset.gx.split(',').map(Number), si * 2);

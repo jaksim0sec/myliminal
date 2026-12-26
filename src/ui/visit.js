@@ -1,6 +1,6 @@
 // 남의 공간에 왔을 때의 화면. 내 공간과 달리 꾸미기·주소·설정이 없고, 구경하고 남기고 가는 데 필요한 것만
 //   왼쪽 위: 이 공간의 이름과 주인이 언제까지 있었는지 (단추처럼 보이지 않는 제목)
-//   오른쪽 위: 손님 자신의 정령 → 자기 공간으로
+//   오른쪽 위: 손님 자신의 정령 (ui/profile)
 //   오른쪽 아래: 이 공간 알려 주기 · 사진
 const Visit = { on: false, t: 0, a: '' },
   arrEl = document.getElementById('arr'),
@@ -11,10 +11,6 @@ const hostWhen = () => leftWhen(WORLD.preview ? Date.now() : Net.at);
 const hostDesc = () => (WORLD.preview ? Home.desc : Net.world && Net.world.desc) || '';
 document.getElementById('gstL').onclick = guestSheet;
 document.getElementById('gstS').onclick = () => document.getElementById('tbShare').click();
-document.getElementById('gstR').onclick = () => {
-  if (WORLD.preview) toast('손님은 여기서 자기 공간으로 가요');
-  else location.href = '/';
-};
 // 도착: 여는 화면에 있던 이름이 그대로 풍경 위에 남았다가 왼쪽 위 제목으로 자리를 옮김
 function visitArrive() {
   if (!WORLD.guest || Net.missing) return;
@@ -49,8 +45,10 @@ function visitFrame() {
   if (gstN.textContent !== n) gstN.textContent = n;
   if (gstW.textContent !== w) gstW.textContent = w;
 }
+// 오른쪽 위 내 얼굴. 손님일 때는 avaShot이 손님 얼굴을, 내 공간에서는 avaUI가 내 얼굴을 넣어 줌
 function visitMe(u) {
-  gstA.style.backgroundImage = u ? `url(${u})` : '';
-  gstA.classList.toggle('pic', !!u);
-  document.getElementById('gstT').textContent = Home.name && Home.key && !WORLD.preview ? '내 공간으로' : '나도 만들기';
+  for (const el of [gstA, document.getElementById('pfAva')]) {
+    el.style.backgroundImage = u ? `url(${u})` : '';
+    el.classList.toggle('pic', !!u);
+  }
 }

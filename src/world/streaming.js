@@ -76,8 +76,11 @@ function* plantJob(tile) {
   const hgr = tile.hg,
     W = tile.W,
     st = tile.st,
-    L = [];
-  for (let i = 0; i < 3980; i++) {
+    L = [],
+    q = Perf.q.grass, // 성글게 심을 때는 잎을 넓혀서 빈 데가 덜 보이게
+    fat = 1 + (1 - q) * 0.9;
+  tile.q = q;
+  for (let i = 0; i < 3980 * q; i++) {
     if ((i & 255) === 255) {
       let sv = seed;
       yield;
@@ -139,7 +142,7 @@ function* plantJob(tile) {
       lean = 0.12 * sin(x * 2 + z) + 0.06;
     for (let j = 0; j < 3; j++) {
       let uu = x + (j - 1) * 0.047,
-        ww = 0.014 + 0.026 * R(),
+        ww = (0.014 + 0.026 * R()) * fat,
         sh = h * (0.53 + R() * 0.58);
       let tip = rgb(tint, 0.82 + R() * 0.29);
       v([uu - ww, y - 0.035, z], base, 1, 0, L, gp);
@@ -228,8 +231,8 @@ function stream(initial) {
       else if (want > t.lod) build.push([d - 60, i, j, want]);
       else if (want < t.lod && (t.lod === 2 ? d > 31 : d > 60)) build.push([d + 30, i, j, want]);
       else if (t.hi) {
-        if (!t.plants && d < 20 && !(job && job.t === t)) todo.push([d, t]);
-        if (t.plants && d > 23) {
+        if (!t.plants && d < Perf.q.far && !(job && job.t === t)) todo.push([d, t]);
+        if (t.plants && d > Perf.q.far + 3) {
           g.deleteBuffer(t.plants[0]);
           t.plants = null;
         }
@@ -241,10 +244,11 @@ function stream(initial) {
       tiles.delete(t.key);
     }
   build.sort((p, q) => p[0] - q[0]);
-  const start = performance.now();
+  const start = performance.now(),
+    budget = Perf.lv > 1 ? 1.8 : 3;
   let built = 0;
   for (let [d, i, j, lod] of build) {
-    if (!initial && built && (built >= 4 || performance.now() - start > 3)) break;
+    if (!initial && built && (built >= 4 || performance.now() - start > budget)) break;
     let old = tiles.get(i + ',' + j);
     if (old) freeTile(old);
     landscape(i, j, lod);
@@ -260,5 +264,5 @@ function stream(initial) {
   }
   if (job && job.t.plants) job = null;
   if (!job && todo.length) job = { t: todo[0][1], it: plantJob(todo[0][1]) };
-  while (job && performance.now() - start < 4.5) if (job.it.next().done) job = null;
+  while (job && performance.now() - start < budget * 1.5) if (job.it.next().done) job = null;
 }

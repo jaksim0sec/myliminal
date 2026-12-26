@@ -10,10 +10,11 @@ function avaUI() {
         avaURL = localStorage.getItem(AVA_KEY) || '';
       } catch (_) {}
   }
-  for (const el of document.querySelectorAll('.ava:not(#gstA)')) {
+  for (const el of document.querySelectorAll('.ava:not(#gstA,#pfAva)')) {
     el.classList.toggle('pic', !!avaURL);
     el.style.backgroundImage = avaURL ? `url(${avaURL})` : '';
   }
+  if (!WORLD.guest && avaURL) visitMe(avaURL);
 }
 function renderShotAt(w, h, fix, cut) {
   SHOT = { w, h, fix, cut };
@@ -168,7 +169,12 @@ function faceCut(who) {
 function avaShot() {
   if (UI.editMode || panelOpen || Cam.on || still()) return false;
   const who = WORLD.guest ? (Mk.on && Mk.n ? Mk : null) : null;
-  if (WORLD.guest && !who) return false;
+  if (WORLD.guest && !who) {
+    // 주인이 없는 공간이어도 내 얼굴은 보여 줌
+    const m = faceCut(null);
+    if (m) visitMe(m);
+    return !!m;
+  }
   const u = faceCut(who);
   if (!u) return false;
   avaURL = u;

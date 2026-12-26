@@ -122,6 +122,21 @@
     </div>
     <div id="songList"></div>
   </div>
+  <div id="si" class="bs" data-glass="30" data-gx="1.8,-.36">
+    <div class="grip"><i></i></div>
+    <div class="sib">
+      <div id="siA"></div>
+      <div>
+        <div id="siT"></div>
+        <div id="siS"></div>
+        <div id="siM"></div>
+      </div>
+    </div>
+    <div class="two">
+      <div class="bt" id="siY" role="button">{{icon play}}유튜브</div>
+      <div class="bt w" id="siG" role="button">{{icon music-notes}}애플 뮤직</div>
+    </div>
+  </div>
   <div id="topbar">
     <div id="navL" data-glass="24" data-gx="1.2,-.10" role="button" aria-label="이 공간">
       <span id="tbMail" role="button" aria-label="새 편지"><i></i></span>
@@ -135,13 +150,62 @@
     </div>
     <div class="sp"></div>
     <div id="tbShare" role="button">{{icon export}}공유</div>
-    <div id="gstR" data-glass="23" data-gx="1.2,-.10" role="button">
+    <div id="gstR" data-glass="23" data-gx="1.2,-.10" role="button" aria-label="내 프로필">
       <div class="ava" id="gstA">{{icon smiley}}</div>
-      <b id="gstT">나도 만들기</b>
     </div>
     <div id="tbDone" role="button">{{icon check}}완료</div>
     <div class="tb" id="tbView" data-glass="24" role="button" title="처음 시점으로" aria-label="처음 시점으로">
       {{icon crosshair}}
+    </div>
+  </div>
+  <div id="prof" data-glass="28" data-gx="1.8,-.42">
+    <div class="who">
+      <div class="ava" id="pfAva">{{icon smiley}}</div>
+      <div><b id="pfN"></b><span id="pfU"></span></div>
+    </div>
+    <div class="gp" id="pfBring">
+      <div class="rw" role="button">
+        <i class="ri">{{icon key}}</i>
+        <div>이 공간 이어서 쓰기<small id="pfBringT"></small></div>
+        {{icon caret-right}}
+      </div>
+    </div>
+    <div class="gp">
+      <div class="rw" id="pfDress" role="button">
+        <i class="ri">{{icon smiley}}</i>
+        <div>정령 꾸미기</div>
+        {{icon caret-right}}
+      </div>
+      <div class="rw" id="pfHome" role="button">
+        <i class="ri">{{icon house}}</i>
+        <div id="pfHomeT">내 공간</div>
+        {{icon caret-right}}
+      </div>
+    </div>
+    <div class="gp">
+      <div class="rw" id="pfMove" role="button">
+        <i class="ri">{{icon door-open}}</i>
+        <div>다른 공간으로 가기</div>
+        {{icon caret-right}}
+      </div>
+      <div id="pfGo">
+        <div id="pfL"></div>
+        <div class="fld">
+          <input type="text" id="pfA" placeholder="주소 /name" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="url" enterkeyhint="go" aria-label="공간 주소" />
+        </div>
+        <div class="fld">
+          <input type="text" id="pfK" maxlength="16" placeholder="열쇠 (내 공간일 때만)" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" aria-label="열쇠" />
+        </div>
+        <div id="pfE"></div>
+        <div class="bt w" id="pfGoB" role="button">가기</div>
+      </div>
+    </div>
+    <div class="gp" id="pfOut">
+      <div class="rw" role="button">
+        <i class="ri">{{icon arrow-square-out}}</i>
+        <div>브라우저로 이어 가기<small id="pfOutT"></small></div>
+        {{icon caret-right}}
+      </div>
     </div>
   </div>
   <div id="tools" data-glass="25">

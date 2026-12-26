@@ -1,6 +1,7 @@
 // 부팅 순서
 let costume;
 async function boot() {
+  bringTake();
   await netBoot();
   lookBoot();
   faceBoot();
@@ -45,6 +46,7 @@ async function boot() {
       visitClock();
     }),
   );
+  if (Bring.home) setTimeout(() => (visitSettle(), profOpen()), 1500);
   sinceTell();
   arriveInvite();
   if (document.getElementById('inviteAction').hidden) coachStart();

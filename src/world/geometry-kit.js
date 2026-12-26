@@ -89,7 +89,93 @@ function npack(n) {
   }
   return -(1 + Math.round((x * 0.5 + 0.5) * 4095) * 4096 + Math.round((y * 0.5 + 0.5) * 4095));
 }
+// 정령 전용 빠른 길. 매 장면 새로 만드는 몸이라 배열을 새로 잡지 않고 한 자리에 계속 씀
+//   점은 격자마다 한 번만 구하고, 법선은 옆 점들과의 차이로 구함
+const Body = { on: false, buf: new Float32Array(9 * 40000), n: 0, p: new Float32Array(3 * 49 * 33), q: new Float32Array(49 * 33) };
+function bodySurface(fn, n, m, col) {
+  const P = Body.p,
+    N = Body.q,
+    w = n + 1,
+    ca = cos(angle),
+    sa = sin(angle),
+    r = (col >> 16) / 255,
+    gr = ((col >> 8) & 255) / 255,
+    b = (col & 255) / 255,
+    [ox, oy, oz] = origin;
+  for (let j = 0; j <= m; j++)
+    for (let i = 0; i <= n; i++) {
+      const o = (j * w + i) * 3,
+        q = i === n ? null : fn((T * i) / n, j / m);
+      if (q) {
+        P[o] = ox + q[0] * ca + q[2] * sa;
+        P[o + 1] = oy + q[1];
+        P[o + 2] = oz + q[2] * ca - q[0] * sa;
+      } else for (let k = 0; k < 3; k++) P[o + k] = P[o - n * 3 + k];
+    }
+  for (let j = 0; j <= m; j++)
+    for (let i = 0; i <= n; i++) {
+      const a = (j * w + ((i + 1) % n)) * 3,
+        c = (j * w + ((i + n - 1) % n)) * 3,
+        d = (Math.min(j + 1, m) * w + i) * 3,
+        e = (Math.max(j - 1, 0) * w + i) * 3;
+      let ux = P[a] - P[c],
+        uy = P[a + 1] - P[c + 1],
+        uz = P[a + 2] - P[c + 2];
+      if (ux * ux + uy * uy + uz * uz < 1e-9) {
+        // 끝이 한 점으로 모인 자리: 바로 옆 줄의 방향을 빌림
+        const s = (j ? -w : w) * 3;
+        ux = P[a + s] - P[c + s];
+        uy = P[a + s + 1] - P[c + s + 1];
+        uz = P[a + s + 2] - P[c + s + 2];
+      }
+      const vx = P[d] - P[e],
+        vy = P[d + 1] - P[e + 1],
+        vz = P[d + 2] - P[e + 2];
+      let x = uy * vz - uz * vy,
+        y = uz * vx - ux * vz;
+      const z = ux * vy - uy * vx,
+        l = abs(x) + abs(y) + abs(z) || 1;
+      x /= l;
+      y /= l;
+      if (z < 0) {
+        const t = (1 - abs(y)) * (x >= 0 ? 1 : -1);
+        y = (1 - abs(x)) * (y >= 0 ? 1 : -1);
+        x = t;
+      }
+      N[j * w + i] = -(1 + Math.round((x * 0.5 + 0.5) * 4095) * 4096 + Math.round((y * 0.5 + 0.5) * 4095));
+    }
+  if (Body.n + n * m * 54 > Body.buf.length) {
+    const s = new Float32Array(Body.buf.length * 2);
+    s.set(Body.buf);
+    Body.buf = s;
+  }
+  const B = Body.buf;
+  let o = Body.n;
+  const put = k => {
+    B[o++] = P[k * 3];
+    B[o++] = P[k * 3 + 1];
+    B[o++] = P[k * 3 + 2];
+    B[o++] = r;
+    B[o++] = gr;
+    B[o++] = b;
+    B[o++] = K;
+    B[o++] = MATR;
+    B[o++] = N[k];
+  };
+  for (let j = 0; j < m; j++)
+    for (let i = 0; i < n; i++) {
+      const a = j * w + i;
+      put(a);
+      put(a + 1);
+      put(a + w);
+      put(a + w);
+      put(a + 1);
+      put(a + w + 1);
+    }
+  Body.n = o;
+}
 function surface(fn, n, m, col) {
+  if (Body.on) return bodySurface(fn, n, m, col);
   const q = (a, b) => world(XF(fn((T * a) / n, b / m)));
   if (K !== 6 && K < 13) {
     for (let i = 0; i < n; i++)

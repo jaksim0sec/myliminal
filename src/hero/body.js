@@ -1,24 +1,24 @@
 // 정령 몸체 지오메트리
 let headW = [0, 1, 0],
   headYaw = 0;
-function sleeve(x, y, z, u, t, s, w, r, side) {
+// roll: 소매를 팔 방향으로 눕히는 각도 (점프할 때 팔이 옆으로 들리면 통도 같이 돌아야 납작해지지 않음)
+function sleeve(x, y, z, u, t, s, w, r, side, roll = 0) {
+  const rc = cos(roll),
+    rs = sin(roll);
   const rad = (a, b) =>
       w + (r - w) * Math.pow(b, 1.35) + (0.0042 * sin(a * 6 + b * 5 + side) + 0.0025 * sin(a * 11 - side * 2)) * b,
     wav = a => 0.007 * sin(a * 5 + side * 1.3) + 0.003 * sin(a * 9);
+  const turn = (o, h, v, d) => [o[0] + h * rc - v * rs, o[1] + h * rs + v * rc, o[2] + d];
   const P = (a, b, k = 1, dy = 0) => {
     const rr = rad(a, b) * k;
-    return [x + (u - x) * b + sin(a) * rr, y + (t - y) * b + wav(a) * Math.pow(b, 5) + dy, z + (s - z) * b + cos(a) * rr];
+    return turn([x + (u - x) * b, y + (t - y) * b, z + (s - z) * b], sin(a) * rr, wav(a) * Math.pow(b, 5) + dy, cos(a) * rr);
   };
   surface((a, b) => P(a, b), 32, 6, LK.d1);
   surface(
     (a, v) => {
       const p = P(a, 1),
         rr = 0.011 + 0.002 * sin(a * 7);
-      return [
-        p[0] + sin(a) * rr * (cos(v * T) * 0.6 + 0.4),
-        p[1] + rr * sin(v * T) * 0.9,
-        p[2] + cos(a) * rr * (cos(v * T) * 0.6 + 0.4),
-      ];
+      return turn(p, sin(a) * rr * (cos(v * T) * 0.6 + 0.4), rr * sin(v * T) * 0.9, cos(a) * rr * (cos(v * T) * 0.6 + 0.4));
     },
     32,
     8,
@@ -42,8 +42,11 @@ function shoe(x, y, z, w, h, d, S) {
 }
 let turnV = 0,
   lastAngle = 0;
+// 만든 몸의 정점을 돌려줌. 다음에 부르면 같은 자리에 덮어쓰므로 바로 올려서 써야 함
 function spirit(t) {
   K = 6;
+  Body.on = true;
+  Body.n = 0;
   const S = sit,
     walk = sin(step) * motion * (1 - S),
     b =
@@ -71,11 +74,13 @@ function spirit(t) {
       0xffdda8,
     );
     shoe(fx, y, fz, 0.084, lerp(0.075, 0.105, S), lerp(0.123, 0.085, S), S);
-    const hx = lerp(i * 0.254, i * 0.27, S),
-      hy = lerp(0.328 + b, 0.14, S) + dn * (1 - S) + 0.19 * Jump.k,
-      hz = lerp(-0.026 - i * walk * 0.155, -0.17, S);
-    sleeve(i * 0.11, 0.535 + b + dn, -0.05, hx, hy, hz, 0.056, 0.09, i);
-    ball(lerp(i * 0.26, i * 0.275, S), hy - 0.008 * S, hz, 0.064, 0.077, 0.068, 0xffdaa8, 20);
+    // 점프: 팔을 머리 쪽이 아니라 몸 바깥으로 벌림 (위로만 들면 손이 머리와 목도리를 뚫음)
+    const J = Jump.k * (1 - S),
+      hx = lerp(lerp(i * 0.254, i * 0.27, S), i * 0.345, J),
+      hy = lerp(lerp(0.328 + b, 0.14, S) + dn * (1 - S), 0.43 + b, J),
+      hz = lerp(lerp(-0.026 - i * walk * 0.155, -0.17, S), -0.04, J);
+    sleeve(i * 0.11, 0.535 + b + dn, -0.05, hx, hy, hz, 0.056, 0.09, i, i * J * 1.05);
+    ball(lerp(lerp(i * 0.26, i * 0.275, S), i * 0.358, J), hy - 0.008 * S - 0.006 * J, hz, 0.064, 0.077 - 0.01 * J, 0.068, 0xffdaa8, 20);
   }
   surface(
     (a, u) => [sin(a) * (0.238 - 0.133 * u), 0.215 + b + dn + u * 0.36, cos(a) * (0.205 - 0.105 * u) - 0.06 + 0.05 * u],
@@ -145,4 +150,6 @@ function spirit(t) {
   headYaw = angle;
   origin = null;
   K = 7;
+  Body.on = false;
+  return Body.buf.subarray(0, Body.n);
 }

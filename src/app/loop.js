@@ -1,19 +1,31 @@
-// 프레임 페이싱(배터리 절약)
-let pacedFps = 60,
-  loop,
+// 프레임 페이싱: 움직일 때는 60번, 가만히 있을 때는 30번. 배터리가 거의 없을 때만 더 아낌
+let loop,
   lastDraw = 0,
   lastInput = 0,
-  onBattery = false;
+  lowPower = false;
 try {
   navigator.getBattery &&
     navigator.getBattery().then(b => {
       const f = () => {
-        onBattery = !b.charging;
+        lowPower = !b.charging && b.level < 0.15;
       };
       f();
       b.addEventListener('chargingchange', f);
+      b.addEventListener('levelchange', f);
     });
 } catch (_) {}
+// 화면이 한 번 바뀌는 시간. 90·120Hz 화면에서도 고르게 나뉘도록 실제로 재서 씀
+const Tick = { ms: 1000 / 60, at: 0, d: [] };
+function tickFrame(ms) {
+  const d = ms - Tick.at;
+  Tick.at = ms;
+  if (d < 4 || d > 60) return;
+  Tick.d.push(d);
+  if (Tick.d.length < 40) return;
+  const p = Tick.d.sort((a, b) => a - b)[8];
+  Tick.d.length = 0;
+  if (p < 17.5) Tick.ms = lerp(Tick.ms, p, 0.5);
+}
 for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel'])
   addEventListener(
     ev,
@@ -33,8 +45,10 @@ function busy(now) {
     abs(sit - sitTarget) > 0.01
   );
 }
+let paceWas = 0;
 function animate(ms) {
   loop = requestAnimationFrame(animate);
+  tickFrame(ms);
   if (still()) {
     const d = Math.min(0.5, (ms - lastDraw) / 1000);
     if (d < 0.1) return;
@@ -43,10 +57,14 @@ function animate(ms) {
     hereFrame(d);
     return;
   }
-  const fps = performance.now() - flickT < 150 ? 20 : busy(ms) ? (onBattery ? 40 : 60) : onBattery ? 20 : 30;
-  if (ms - lastDraw < 1000 / fps - 2) return;
+  const fps = performance.now() - flickT < 150 ? 20 : busy(ms) ? (lowPower ? 40 : 60) : lowPower ? 20 : 30,
+    n = Math.max(1, Math.round(1000 / fps / Tick.ms + (Perf.lv > 1 ? 0.1 : -0.1))),
+    want = n * Tick.ms,
+    raw = ms - lastDraw;
+  if (raw < want - Tick.ms * 0.5) return;
   lastDraw = ms;
-  pacedFps = fps;
+  if (!coverOn() && !document.hidden) perfTick(raw, Math.max(want, paceWas));
+  paceWas = want;
   frame(ms);
 }
 c.addEventListener('webglcontextlost', e => {

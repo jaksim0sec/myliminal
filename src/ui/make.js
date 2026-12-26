@@ -80,6 +80,7 @@ mEl('Go').onclick = async () => {
   Home.key = key;
   Home.title = [...mEl('Nick').value.trim()].slice(0, 16).join('') || Home.title;
   homeSave();
+  homesKeep(Home);
   if (Net.on) {
     Net.name = n;
     history.replaceState(null, '', '/' + n);
@@ -119,12 +120,8 @@ document.getElementById('kGo').onclick = async () => {
   try {
     const r = await api('POST', wpath() + '/auth', {}, true);
     if (r.ok) {
-      const nm = Net.name;
-      Object.assign(Home, { name: nm, key: k, title: '', desc: '', cover: '', index: false, bell: false });
-      jset(HOME_KEY, Home);
-      try {
-        localStorage.removeItem(WORLD.saveKey);
-      } catch (_) {}
+      Home.key = sv;
+      homeEnter(Net.name, k, (Net.world && Net.world.title) || '');
       location.reload();
       return;
     }

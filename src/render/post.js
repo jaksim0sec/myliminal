@@ -41,8 +41,9 @@ void main(){
  col=mix(col,col*.8,vig*.5);
  col=mix(col,haze,vig*.22*dream);
  col+=(hash(fc+fract(time*7.3)*917.)-.5)*.04*dream;
- for(int gi=0;gi<12;gi++){vec4 glass=glassA[gi];float glassR=glassRA[gi];if(glass.z<2.)continue;
+ for(int gi=0;gi<12;gi++){vec4 glass=glassA[gi];float glassR=glassRA[gi];if(glass.z<2.)break;
   vec2 hb=glass.zw*.5,pp=fc-glass.xy-hb;
+  if(abs(pp.x)>hb.x+44.||abs(pp.y)>hb.y+44.)continue;
   float sd=box(pp,hb,glassR);
   col*=1.-gShadow*exp(-max(box(pp+vec2(0.,3.),hb,glassR),0.)/9.);
   if(sd<1.){

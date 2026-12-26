@@ -37,7 +37,9 @@ function meClosed() {
   setTimeout(
     () => {
       if (panelOpen) return;
+      if (WORLD.guest && !WORLD.preview) jset(LOOK_NEW, 1);
       avaShot();
+      if (inApp) appHint();
       if (b && !UI.editMode) setEdit(true);
     },
     b ? 60 : 700,

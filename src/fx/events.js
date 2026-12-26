@@ -104,7 +104,7 @@ function fxDraw(w, h) {
   g.enable(g.BLEND);
   g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
   g.depthMask(false);
-  g.drawArrays(g.POINTS, 0, Math.round((Fx.kind ? 380 : 6000) * Fx.k * lerp(0.6, 1, rsC)));
+  g.drawArrays(g.POINTS, 0, Math.round((Fx.kind ? 380 : 6000) * Fx.k * lerp(0.35, 1, Perf.q.grass)));
   g.depthMask(true);
   g.disable(g.BLEND);
   g.bindVertexArray(null);

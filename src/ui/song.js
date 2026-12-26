@@ -96,21 +96,12 @@ function setSong(p, s) {
 bub.addEventListener('pointerdown', e => {
   if (UI.editMode) e.stopPropagation();
 });
-$i('bubMain').onclick = () => {
+$i('bubBox').onclick = e => {
+  if (e.target === bubMemo) return;
   if (UI.editMode && Song.p) {
     if (Edit.sel !== Song.p) editSelect(Song.p);
     setSongSheet(true);
-  } else if (Song.p && Song.p.meta.song && Song.near) {
-    // 아직 여기서 재생하지는 않으므로 들을 수 있는 곳으로
-    const s = Song.p.meta.song;
-    open(
-      /^[0-9]{1,18}$/.test(s.id)
-        ? 'https://music.apple.com/song/' + s.id
-        : 'https://music.apple.com/kr/search?term=' + encodeURIComponent(`${s.t} ${s.a || ''}`.trim()),
-      '_blank',
-      'noopener,noreferrer',
-    );
-  }
+  } else songInfo(Song.p);
 };
 $i('bubX').onclick = () => {
   if (Song.p) setSong(Song.p, null);

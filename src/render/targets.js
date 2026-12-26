@@ -9,15 +9,13 @@ let sceneW = 0,
   sceneTex,
   bgFB,
   bgTex,
-  rs = 1,
-  rsC = 1,
-  ema = 16,
-  lastAdj = 0,
   glassR = null;
 const maxSamples = Math.min(4, g.getParameter(g.MAX_SAMPLES));
-let samples = maxSamples;
-function targets(w, h) {
-  if (w === sceneW && h === sceneH) return;
+let samples = 0;
+function targets(w, h, aa) {
+  aa = Math.min(maxSamples, aa);
+  if (w === sceneW && h === sceneH && aa === samples) return;
+  samples = aa;
   if (msFB) {
     g.deleteFramebuffer(msFB);
     g.deleteRenderbuffer(msColor);

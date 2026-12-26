@@ -1,7 +1,8 @@
 // 옮기기 도우미: 끄는 동안 패널 치우기 · 가장자리에서 화면 밀기 · 꾸밀 수 있는 끝 표시 · 처음 한 번 안내
 const ring = document.getElementById('ring'),
   ringP = ring.firstChild;
-let ringK = 0;
+let ringK = 0,
+  edgeT = 0;
 function hintOnce(key, text) {
   try {
     if (localStorage.getItem('hint-' + key)) return;
@@ -20,15 +21,20 @@ function assistFrame(dt) {
   const carry = document.body.classList.contains('carrying'),
     act = !!a || carry || !!hd;
   document.body.classList.toggle('moving', !!a || !!hd);
+  // 가장자리에 잠깐 머물러야 천천히 밀림. 지나가다 스친 것으로는 화면이 움직이지 않음
+  let x = 0,
+    y = 0;
   if (a && a.px !== undefined) {
-    const m = 46,
-      x = a.px < m ? 1 : a.px > innerWidth - m ? -1 : 0,
-      y = a.py < 96 ? 1 : a.py > innerHeight - m ? -1 : 0;
-    if (x || y) {
-      editPan(x * 330 * dt, y * 330 * dt);
-      const e = { clientX: a.px, clientY: a.py };
-      a.prop ? editMove(a, e) : editHeroMove(a, e);
-    }
+    const m = 26;
+    x = a.px < m ? 1 : a.px > innerWidth - m ? -1 : 0;
+    y = a.py < 70 ? 1 : a.py > innerHeight - m ? -1 : 0;
+  }
+  edgeT = x || y ? edgeT + dt : 0;
+  if (edgeT > 0.35) {
+    const v0 = 210 * Math.min(1, (edgeT - 0.35) / 0.6) * dt;
+    editPan(x * v0, y * v0);
+    const e = { clientX: a.px, clientY: a.py };
+    a.prop ? editMove(a, e) : editHeroMove(a, e);
   }
   // 구역 끝에 가까워지면 경계선이 드러남
   const p = a ? a.prop || { x: X, z: Z } : act || Build.stroke ? Edit.sel || (Build.stroke && Build.stroke.p) : null,

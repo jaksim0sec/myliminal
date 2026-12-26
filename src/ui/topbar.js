@@ -1,7 +1,7 @@
 // 위쪽. 왼쪽: 이 공간(이름·편지), 오른쪽: 사진·정령·꾸미기. 숨은 메뉴 없음
 //   꾸미는 동안: 왼쪽 되돌리기·다시, 오른쪽 완료
 const UI = { menuOpen: false, editMode: false },
-  EDIT_TILT = 0.95;
+  EDIT_TILT = 0.56; // 땅만 보이지 않고 앞쪽 풍경까지 들어오는 각도
 let preEdit = null;
 const tbEdit = document.getElementById('tbEdit'),
   navName = document.getElementById('navName'),
@@ -26,6 +26,7 @@ function setEdit(o) {
     preEdit = { tilt: targetTilt, zoom };
     targetTilt = EDIT_TILT;
     zoom = Math.min(zoom, 1);
+    hintOnce('cam2', byTouch ? '한 손가락으로 둘러보고, 두 손가락으로 옮겨 다녀요' : '끌면 둘러보고, 오른쪽 단추로 끌면 옮겨 다녀요');
   } else if (preEdit) {
     targetTilt = preEdit.tilt;
     zoom = preEdit.zoom;

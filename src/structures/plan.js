@@ -1,7 +1,7 @@
 // 구조물 짓기 화면. 위에서 내려다보는 전용 카메라 + 바닥 격자 + 이름표
 //   카드를 누르면 바로 한 채가 서고, 끌면 옮겨지고(반 칸씩), 손잡이로 길이·폭을 바꾸고, 입구끼리 가까우면 저절로 이어짐
 const B3 = { on: false, k: 0, fit: null, key: '' },
-  PLAN_TILT = 1.16,
+  PLAN_TILT = 1.02,
   stL = document.getElementById('stL'),
   dkSize = document.getElementById('dkSize');
 const planWant = () =>
@@ -17,12 +17,13 @@ function planFrame(dt) {
     B3.on = w;
     document.body.classList.toggle('bcam', w);
     if (w) {
-      targetTilt = PLAN_TILT;
+      B3.back = [targetTilt, zoom];
+      targetTilt = Math.max(targetTilt, PLAN_TILT);
       if (Edit.sel && isStruct(Edit.sel)) planFit(Edit.sel);
       else planAll();
     } else if (UI.editMode) {
-      targetTilt = EDIT_TILT;
-      zoom = 1;
+      // 짓기 전에 보던 각도로
+      [targetTilt, zoom] = B3.back || [EDIT_TILT, 1];
       B3.fit = null;
     }
   }

@@ -91,6 +91,7 @@ document.getElementById('byeGo').onclick = async () => {
     }
   }
   Net.dirty = 0;
+  homesDrop(Home.name);
   Home.name = Home.key = '';
   for (const k of [HOME_KEY, MAIL_KEY, WORLD.saveKey, SPOT_KEY])
     try {
