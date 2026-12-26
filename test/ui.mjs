@@ -574,6 +574,7 @@ try {
     assert.equal(await shown(), 'train'); // 꼬리표를 켜 뒀어도 전체에서, 다른 말로 찾아도 나옴
     await G.p.fill('#tagQ', '');
     await G.run('document.activeElement.blur()');
+    await G.wait(900); // 찾기 칸이 줄어들며 꼬리표가 밀리는 동안에는 누르지 않음
     await G.tap('.tgc[data-k="카페"]', 900);
     const n = await G.run('Props.list.length');
     await G.tap('.cell[aria-label="긴 테이블 놓기"]', 2500);

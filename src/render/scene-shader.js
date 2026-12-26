@@ -135,10 +135,13 @@ void craft(float mt,inout vec3 a,inout vec3 N,inout float rough){
   a=mix(a,a*1.18+.055,wr*.55);a=mix(a,mix(vec3(dot(a,vec3(.33))),a,.35)*.62+.05,ch*wr*.55);
   N=normalize(N+(pe-.5)*.05*FD(150.));
   rough=.30+.20*m2*big+.10*pe+ch*.2;
- }else if(mt>3.2&&mt<3.4){ // 눈: 때가 묻지 않고, 구석은 푸르고, 알갱이가 드문드문 반짝임
-  float gr=n3(q*120.);a*=.97+.05*big;
-  N=normalize(N+(vec3(gr,n3(q*120.+9.),n3(q*31.))-.5)*.10*FD(120.));rough=mix(.82,.22,step(.93,n3(q*420.+sd))*FD(300.));
-  a=mix(a,a*vec3(.84,.92,1.05),1.-ao);return;
+ }else if(mt>3.2&&mt<3.4){ // 뭉친 눈: 광택 없이 우둘투둘하고, 눌린 자리는 푸르고, 알갱이가 드물게 반짝임
+  vec3 q2=q*34.+sd,q3=q*105.;
+  float c1=n3(q2),c2=n3(q3),pit=smoothstep(.60,.80,n3(q*52.+sd+4.))*FD(52.);
+  a*=.985+.03*big+.04*(c1-.5)*FD(34.)-.035*pit;
+  N=normalize(N+(vec3(c1,n3(q2+11.),n3(q2+23.))-.5)*.40*FD(34.)+(vec3(c2,n3(q3+7.),n3(q3+19.))-.5)*.50*FD(105.));
+  rough=mix(.97,.25,step(.955,n3(q*430.+sd))*FD(300.));
+  a=mix(a,a*vec3(.84,.91,1.02),clamp((1.-ao)*.8+pit*.12,0.,1.));return;
  }else if(mt>2.5&&mt<3.5){ // 회벽·종이·흙·고무
   float m2=n3(q*13.+sd),gr=n3(q*95.),g2=n3(q*240.);
   a*=.90+.09*big+.08*m2+.07*(gr-.5)*FD(95.);a=mix(a,a*1.10+.02,wr*.5);
@@ -264,6 +267,7 @@ void main(){
    lc/=1.+.55*max(max(lc.r,lc.g),lc.b); // 전구 여럿이 겹쳐도 하얀 벽이 타지 않게
    // 하늘·해 쪽·땅에서 튀는 빛을 나눔. 그늘에서도 면마다 밝기와 빛깔이 갈림
    vec3 hz=mix(skyH,fogC,.4),gb=gndC*(ambC*.5+litC*(.28+.30*max(sunL.y,0.)));
+   if(mt>3.2&&mt<3.4)gb=mix(vec3(dot(gb,vec3(.33))),gb,.22)*1.35+ambC*.16; // 풀빛이 하얀 눈에 때처럼 묻지 않게
    vec3 top=mix(hz,mix(skyH,skyZ,.55),smoothstep(.1,.9,N.y));top=mix(top,vec3(dot(top,vec3(.3,.59,.11))),.42)*1.06;
    vec3 en=mix(gb,top,smoothstep(-1.,.25,N.y));
    float sd1=dot(normalize(N+vec3(0,1e-3,0)),normalize(vec3(sunL.x,.25,sunL.z)));
@@ -279,6 +283,7 @@ void main(){
    float so=clamp(pow(nv+ao,2.)-1.+ao,0.,1.);
    col=a*(1.-metal)*(en*aoC+litC*ndl*sh*mix(.72,1.,ao)+lc*1.2*mix(.6,1.,ao))+rf*F*so*mix(1.,.62,rough)+(litC*sp*sh+lc*.35)*F+a*metal*(en*.22*aoC+lc*.5);
   }
+  if(fine&&mt>3.2&&mt<3.4){float wr=max((dot(N,sunL)+.55)/1.55,0.);col+=a*vec3(.80,.92,1.08)*(litC*(wr-ndl*sh)*.20*(.45+.55*sh)+ambC*(.10+.55*night));} // 눈 속으로 스민 빛
   if(mt>5.5&&mt<6.5)col=a*1.6;
   if(mt>6.5&&mt<7.5){ // 하얀 대리석: 무늬 없이 매끈, 반사는 아주 옅게
    if(!bake&&!cbake){ // 캐릭터를 가리는 앞쪽 벽은 그 둘레만 비움
