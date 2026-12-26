@@ -105,6 +105,7 @@ function buildChips() {
       );
   }
   dock.classList.toggle('plain', !any);
+  document.getElementById('dkTwin').style.display = PropTypes.get(p.type).one ? 'none' : '';
 }
 function resize(f) {
   const p = Edit.sel;
@@ -117,6 +118,7 @@ function resize(f) {
 }
 // 하나 더: 같은 설정으로 옆 빈자리에
 function twin(p) {
+  if (oneHeld(p.type)) return toast(PropTypes.get(p.type).one);
   Hist.commit();
   const meta = JSON.parse(JSON.stringify(p.meta)),
     o = { yaw: p.yaw, s: p.s, h: p.h, meta };
@@ -136,6 +138,7 @@ function twin(p) {
       return;
     }
   }
+  oneClear(q);
   Hist.commit();
   editSelect(q);
 }

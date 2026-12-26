@@ -459,8 +459,26 @@ const classPanes = () => {
 };
 
 // ---------- 겨울: 눈사람. 만든 때부터 사흘에 걸쳐 녹음 ----------
+//   눈이 내리게 켜 둔 동안에는 녹지 않음. meta.hold = 멈춘 때까지 녹은 시간(ms), 녹는 중이면 -1
+//   한 공간에 하나. 다 녹으면 남은 목도리와 당근을 치우고 새로 만들 수 있음
 const MELT_MS = 3 * 864e5,
-  meltOf = m => clamp(Math.floor(((Date.now() - (m.at || Date.now())) / MELT_MS) * 8), 0, 8);
+  meltOf = m => clamp(Math.floor(((m.hold >= 0 ? m.hold : Date.now() - (m.at || Date.now())) / MELT_MS) * 8), 0, 8);
+// 눈을 켜고 끌 때 녹는 시계를 멈추고 다시 돌림. 사람이 한 일이 아니므로 되돌리기에 남기지 않음
+function snowmanKeep() {
+  if (WORLD.guest || WORLD.preview || !WORLD.booted) return;
+  const e = fxLive(),
+    cold = !!e && e.id === 'snow',
+    l = Props.list.filter(p => p.type === 'snowman' && p.meta.hold >= 0 !== cold);
+  if (!l.length || Props.list.some(p => p._drag)) return;
+  Hist.commit();
+  const now = Date.now();
+  for (const p of l) {
+    if (cold) p.meta.hold = Math.max(0, now - (p.meta.at || now));
+    else [p.meta.at, p.meta.hold] = [now - p.meta.hold, -1];
+  }
+  Hist.last = Hist.snap();
+  Props._saveT = Math.max(Props._saveT, 0.6);
+}
 // ---------- 눈사람 ----------
 //   손으로 굴리고 두드려 만든 눈덩이 두 개. 얼굴은 주운 것(조약돌, 당근, 나뭇가지)만 씀. 꾸민 표정이나 매끈한 공은 쓰지 않음
 const SNOW = 0xf3f6fa,
@@ -1187,7 +1205,9 @@ for (const d of [
     radius: 0.32,
     height: 0.9,
     scale: [0.6, 2.4],
-    meta: { c: 0, at: 0 },
+    one: '눈사람은 하나만 만들 수 있어요. 다 녹으면 또 만들어요',
+    gone: p => meltOf(p.meta) > 7,
+    meta: { c: 0, at: 0, hold: -1 },
     variant: m => [m.c, meltOf(m)].join('|'),
     build: buildSnowman,
     init: p => p.meta.at || (p.meta.at = Date.now()),
@@ -1238,7 +1258,7 @@ for (const d of [
     locker: [sw('c', LOCK_C)],
     classwin: [sw('c', [0xf4efe2, 0xf2dc9a, 0xbcd3dc])],
     snowman: [
-      { type: 'act', icon: 'snow', label: '다시 뭉치기', show: p => meltOf(p.meta) > 0, fn: p => (Props.update(p, { meta: { at: Date.now() } }), buildChips()) },
+      { type: 'act', icon: 'snow', label: '다시 뭉치기', show: p => meltOf(p.meta) > 0, fn: p => (Props.update(p, { meta: { at: Date.now(), hold: p.meta.hold >= 0 ? 0 : -1 } }), buildChips()) },
       sw('c', SNOW_C.map(q => q[0])),
     ],
     camper: [sw('c', CAMP.map(q => q[1]))],

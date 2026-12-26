@@ -234,6 +234,7 @@ function propsFrame(dt) {
   if ((wildT -= dt) < 0) {
     wildT = 0.5;
     syncWildProps();
+    snowmanKeep();
   }
   if (Props._saveT > 0 && (Props._saveT -= dt) <= 0) Props.save();
 }

@@ -594,6 +594,50 @@ try {
     assert.ok(w.props.some(p => p.id === 'bulbs' && p.m?.ims?.[0] === id));
     assert.equal((await fetch(`${S.url}/api/w/${name}/p/${id}`)).status, 200);
   });
+  await step('눈사람: 하나만, 눈이 오면 안 녹고, 다 녹으면 다시', async () => {
+    await G.run('setEdit(true);Fx.test="snow";Fx.on="";fxUI();for(const q of Props.list.filter(q=>q.type==="snowman"))Props.remove(q);Edit.focus=[ZONE.x+4,ZONE.z-3];Hist.commit()');
+    await G.wait(1500);
+    const n = () => G.run('Props.list.filter(q=>q.type==="snowman").length'),
+      put = async () => {
+        await G.run('editSelect(null);setTab("obj");setSheet(true);Tag.on="";tagApply();document.querySelector(".cell[aria-label=\\"눈사람 놓기\\"]").scrollIntoView({block:"center"})');
+        await G.wait(1200);
+        await G.tap('.cell[aria-label="눈사람 놓기"]', 1500);
+      };
+    await put();
+    assert.equal(await n(), 1);
+    assert.equal(await G.run('getComputedStyle(dkTwin).display'), 'none'); // 하나 더도 없음
+    await G.shot('8-snowman');
+    await put();
+    assert.equal(await n(), 1);
+    assert.match(await G.run('document.getElementById("toast").textContent'), /다 녹으면/);
+    // 사흘짜리 시계를 앞으로 돌려 봄: 절반 녹음 → 눈을 켜면 멈춤 → 끄면 이어서 녹음
+    const sm = 'Props.list.find(q=>q.type==="snowman")';
+    await G.run(`${sm}.meta.at=Date.now()-MELT_MS/2-1000;Hist.last=Hist.snap()`);
+    assert.equal(await G.run(`meltOf(${sm}.meta)`), 4);
+    const steps = await G.run('Hist.past.length');
+    await G.run('fxRow.onclick()');
+    await G.wait(1500);
+    const hold = await G.run(`${sm}.meta.hold`);
+    assert.ok(hold > 0, hold);
+    await G.wait(1500);
+    assert.equal(await G.run(`${sm}.meta.hold`), hold);
+    await G.run(`${sm}.meta.at=1`); // 아무리 오래돼도
+    assert.equal(await G.run(`meltOf(${sm}.meta)`), 4);
+    assert.ok((await G.run('Props.dump().find(q=>q.id==="snowman").m.hold')) > 0); // 저장도 됨
+    assert.equal(await G.run('Hist.past.length'), steps); // 되돌리기 칸이 늘지 않음
+    await G.run('fxRow.onclick()');
+    await G.wait(1500);
+    assert.deepEqual(await G.run(`[${sm}.meta.hold,meltOf(${sm}.meta)]`), [-1, 4]);
+    // 다 녹으면 새로 만들 수 있고, 남은 것은 치워짐
+    await G.run(`${sm}.meta.at=Date.now()-MELT_MS*1.1`);
+    const old = await G.run(`${sm}.uid`);
+    await put();
+    assert.equal(await n(), 1);
+    assert.notEqual(await G.run(`${sm}.uid`), old);
+    assert.equal(await G.run(`meltOf(${sm}.meta)`), 0);
+    await G.run(`Props.remove(${sm});Hist.commit();Fx.test=null;fxUI();setEdit(false)`);
+    await G.wait(1200);
+  });
   await step('그림 벽: 사진이 벽에 그려지고 다른 사람도 봄', async () => {
     await G.run(`(()=>{const k=document.createElement('canvas');k.width=300;k.height=200;const z=k.getContext('2d');z.fillStyle='#fff';z.fillRect(0,0,300,200);z.fillStyle='#c33';z.fillRect(90,50,120,100);
       window.muT=Props.add('mural',X+.5,Z-4,{yaw:0});muralPaint(muT,k)})()`);

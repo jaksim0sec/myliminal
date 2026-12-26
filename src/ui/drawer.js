@@ -144,9 +144,18 @@ function placeSpot(def) {
     d = clamp((def.hollow ? def.radius + 0.9 : def.span || def.radius) + 0.7, 1.1, 5);
   return [fx0 - sin(yaw) * d, fz0 - cos(yaw) * d];
 }
+// 하나만 놓는 물건이 이미 있는지, 다 녹은 것처럼 끝난 것 치우기
+const oneHeld = type => {
+  const d = PropTypes.get(type);
+  return !!d.one && Props.list.some(q => q.type === type && !(d.gone && d.gone(q)));
+};
+function oneClear(p) {
+  const d = PropTypes.get(p.type);
+  if (d.gone) for (const q of Props.list.filter(q => q !== p && q.type === p.type && d.gone(q))) Props.remove(q);
+}
 function placeNew(type) {
   const def = PropTypes.get(type);
-  if (def.one && Props.list.some(q => q.type === type)) return def.one;
+  if (oneHeld(type)) return def.one;
   Hist.commit();
   const p = Props.add(type, ...placeSpot(def), { yaw: type === 'train' ? yaw + PI / 2 : yaw });
   const q = freeSpot(p, p.x, p.z);
@@ -155,6 +164,7 @@ function placeNew(type) {
     return '놓을 자리가 없어요. 화면을 조금 옮겨 봐요';
   }
   Props.update(p, { x: q[0], z: q[1] });
+  oneClear(p);
   Hist.commit();
   editSelect(p);
   if (def.radius > 1.5) zoom = Math.min(zoom, 0.8); // 큰 것은 다 보이게 살짝 물러남
@@ -246,7 +256,7 @@ for (const id of DRAWER) {
     continue;
   }
   const pick = (x, y) => {
-    if (def.one && Props.list.some(q => q.type === id)) {
+    if (oneHeld(id)) {
       d = null;
       toast(def.one);
       return;
@@ -313,7 +323,10 @@ for (const id of DRAWER) {
     if (q.out || e.type !== 'pointerup') {
       Props.remove(q.p);
       editSelect(null);
-    } else propTouchShadow(q.p);
+    } else {
+      propTouchShadow(q.p);
+      oneClear(q.p);
+    }
     Hist.commit();
   };
   b.addEventListener('pointerup', end);
