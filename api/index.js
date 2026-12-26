@@ -1,3 +1,19 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const template = readFileSync(join(process.cwd(), 'public', 'app.html'), 'utf8');
+
+// Supabase supplies per-space metadata and loading text. Keep the UI and hashed assets together.
+function currentPage(html) {
+  const start = html.indexOf('<title>');
+  const end = html.indexOf('<link rel="preload" as="script" href="/a/app.', start);
+  const loading = html.match(/<div id="load">(<b[^>]*>[^<]*<\/b>)<\/div>/);
+  if (start < 0 || end <= start || !loading) return html;
+  return template
+    .replace(/<!--LOAD-->[\s\S]*?<!--\/LOAD-->/, () => loading[1])
+    .replace(/<!--META-->[\s\S]*?<!--\/META-->/, () => html.slice(start, end));
+}
+
 const CSP = [
   "default-src 'self'",
   "script-src 'self' https://t1.kakaocdn.net",
@@ -73,6 +89,13 @@ export default async function handler(req, res) {
   if (!path.startsWith('/api/') && !path.startsWith('/og/') && !path.includes('.') && (r.ok || r.status === 404)) {
     res.setHeader('content-type', 'text/html; charset=utf-8');
     res.setHeader('content-security-policy', CSP);
+    if (r.headers.get('content-type')?.includes('text/html') && req.method === 'GET') {
+      const html = await r.text();
+      const page = currentPage(html);
+      if (page !== html && path === '/' && r.ok) res.setHeader('Vercel-CDN-Cache-Control', 'max-age=300');
+      res.statusCode = r.status;
+      return res.end(page);
+    }
     if (path === '/' && r.ok) res.setHeader('Vercel-CDN-Cache-Control', 'max-age=300');
   }
   if (path === '/sitemap.xml') res.setHeader('content-type', 'application/xml; charset=utf-8');
