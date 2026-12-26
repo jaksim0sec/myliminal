@@ -527,6 +527,7 @@ function cellBake(q) {
   g.uniform1f(SU.fit, fit);
   g.uniform1f(SU.cy, (f0 + f1) / 2);
   draw(m);
+  if (m.raw && m.raw.make && !m.raw.on) m.raw.A = null; // 놓기 전까지는 재료를 들고 있지 않음
   g.bindFramebuffer(g.READ_FRAMEBUFFER, dkMS);
   g.bindFramebuffer(g.DRAW_FRAMEBUFFER, dkR);
   g.blitFramebuffer(0, 0, n, n, 0, 0, n, n, g.COLOR_BUFFER_BIT, g.NEAREST);

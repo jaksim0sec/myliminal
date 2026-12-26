@@ -149,7 +149,7 @@ function wallMesh(p) {
     for (let r = 0; r < 3; r++)
       quad4(at(y[r], 1), at(y[r], -1), at(y[r + 1], -1), at(y[r + 1], 1), N, N, sh[r], sh[r], sh[r + 1], sh[r + 1]);
   }
-  return (p._mesh = finishMesh(L, h / 2));
+  return (p._mesh = finishMesh(L, h / 2, true));
 }
 function wallFree(p) {
   if (p._mesh) {

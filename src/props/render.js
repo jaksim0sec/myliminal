@@ -1,7 +1,9 @@
 // 메시 캐시, 그리기, 광원, 충돌, 선택
 const propMeshes = new Map();
-function finishMesh(A, cy) {
+// rough: 마감 없이 (자리마다 새로 만드는 큰 유적). 아니면 그려질 때 craft.js가 뒤에서 마감함
+function finishMesh(A, cy, rough, ground) {
   const m = mesh(A);
+  if (!rough && CRAFT.on) m.raw = { A: Float32Array.from(A), marks: Parts.a === A ? Parts.l : [], groups: Parts.a === A ? Parts.g : [], ground };
   m.pos = new Float32Array(A.length / 3);
   for (let i = 0, j = 0; i < A.length; i += 9) {
     m.pos[j++] = A[i];
@@ -19,13 +21,32 @@ function propMesh(p) {
   const key = p.type + '|' + def.variant(p.meta);
   let m = propMeshes.get(key);
   if (m) return m;
-  const sa = A;
-  A = [];
-  def.build(p.meta);
-  m = finishMesh(A, def.height / 2);
-  A = sa;
+  const make = () => {
+    const sa = A;
+    A = [];
+    try {
+      def.build(p.meta);
+      return [A, Parts.a === A ? Parts.l : [], Parts.a === A ? Parts.g : []];
+    } finally {
+      A = sa;
+    }
+  };
+  m = finishMesh(make()[0], def.height / 2, false, !def.small);
+  if (m.raw) m.raw.make = make;
   propMeshes.set(key, m);
   return m;
+}
+// 화면에서 작게 보이거나 그림자·물에 비친 모습이면 줄인 모양으로
+let lodAll = false,
+  reflecting = false;
+function propLod(m, p) {
+  if (!lodAll) craftWant(m);
+  if (!m.lod) return m;
+  if (lodAll) return m.lod;
+  const ex = p.x - cx,
+    ez = p.z - cz,
+    dep = range + (-ex * sin(yaw) - ez * cos(yaw)) * cos(look);
+  return dep > m.R * p.s * [10, 8, 6, 4, 3][Perf.lv] ? m.lod : m;
 }
 function drawOne(p, flat) {
   g.uniform1f(u('selHL'), typeof Edit !== 'undefined' && Edit.sel === p && UI.editMode ? 1 : 0);
@@ -37,13 +58,14 @@ function drawOne(p, flat) {
   g.uniform1f(u('rotY'), p.yaw);
   g.uniform1f(u('objS'), p.s);
   g.uniform3f(u('shift'), p.x, p.y + (p._sink || 0), p.z);
-  draw(propMesh(p));
+  draw(propLod(propMesh(p), p));
 }
 // shadowPass=true: 태양 그림자맵 굽기(구역 근처만), false: 본 패스(시야 컬링)
 // 본 패스 시야 판정: 카메라 뒤(dep<0)와 화면 좌우 바깥만 버림. 거리 상한은 PROP_VIEW
 const PROP_VIEW = 160;
 let aspectNow = 1;
 function drawProps(shadowPass) {
+  lodAll = shadowPass || reflecting;
   aspectNow = c.width / Math.max(1, c.height);
   for (const arr of [Props.list, Props.wild])
     for (const p of arr) {
@@ -61,6 +83,7 @@ function drawProps(shadowPass) {
       }
       drawOne(p, shadowPass);
     }
+  lodAll = false;
   g.uniform1f(u('selHL'), 0);
   g.uniform1f(u('rotY'), 0);
   g.uniform1f(u('objS'), 1);

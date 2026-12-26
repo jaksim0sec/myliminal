@@ -7,11 +7,12 @@ const TN = 512,
   TSZ = 56,
   TCELL = TSZ / TN,
   trailBuf = new Uint8Array(TN * TN),
+  trailUp2 = new Uint8Array(TN * TN * 2), // 올리는 것: 길 · 소품에 눌린 풀
   trailTex = g.createTexture();
 g.activeTexture(g.TEXTURE13);
 g.bindTexture(g.TEXTURE_2D, trailTex);
 g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
-g.texImage2D(g.TEXTURE_2D, 0, g.R8, TN, TN, 0, g.RED, g.UNSIGNED_BYTE, trailBuf);
+g.texImage2D(g.TEXTURE_2D, 0, g.RG8, TN, TN, 0, g.RG, g.UNSIGNED_BYTE, trailUp2);
 g.pixelStorei(g.UNPACK_ALIGNMENT, 4);
 for (const [a, b] of [
   [g.TEXTURE_MIN_FILTER, g.LINEAR],
@@ -90,13 +91,49 @@ function trailUnder() {
   }
   return trailTmp;
 }
+// 소품 둘레의 풀이 눌림: 작은 물건이 풀에 묻히지 않고, 바닥에 놓인 무게가 보임
+function trailPress(src) {
+  const o = trailUp2;
+  for (let i = 0, j = 0; i < src.length; i++, j += 2) {
+    o[j] = src[i];
+    o[j + 1] = 0;
+  }
+  const dab = (x, z, r) => {
+    const R0 = r + 0.42,
+      lim = (q, b) => clamp(Math.round((q - b) / TCELL), 1, TN - 2);
+    for (let b = lim(z - R0, TZ); b <= lim(z + R0, TZ); b++)
+      for (let a = lim(x - R0, TX); a <= lim(x + R0, TX); a++) {
+        const wx = TX + (a + 0.5) * TCELL,
+          wz = TZ + (b + 0.5) * TCELL,
+          d = hypot(wx - x, wz - z) + (noise(wx * 2.6, wz * 2.6) - 0.5) * 0.22,
+          k = (b * TN + a) * 2 + 1;
+        o[k] = Math.max(o[k], 255 * smooth(r + 0.36, r + 0.05, d));
+      }
+  };
+  for (const p of Props.list) {
+    const def = PropTypes.get(p.type);
+    if (p.h > 0.05 || p._sink || RUINS[p.type] || isStruct(p) || p.type === 'wall' || def.press === 0) continue;
+    if (!def.solid) {
+      if (!def.span && def.radius < 1.2) dab(p.x, p.z, def.radius * p.s);
+      continue;
+    }
+    const cs = cos(p.yaw),
+      sn = sin(p.yaw);
+    for (const [a, b, r] of typeof def.solid === 'function' ? def.solid(p.meta) : def.solid) dab(p.x + (cs * a + sn * b) * p.s, p.z + (cs * b - sn * a) * p.s, r * p.s);
+  }
+  return o;
+}
+let trailAt0 = 0;
 function trailFrame() {
   if (!Trail.dirty) return;
+  // 끄는 동안에는 매 장면이 아니라 잠깐씩 모아서
+  if (performance.now() - trailAt0 < 90 && !Trail.stroke) return;
+  trailAt0 = performance.now();
   Trail.dirty = false;
   g.activeTexture(g.TEXTURE13);
   g.bindTexture(g.TEXTURE_2D, trailTex);
   g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
-  g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, TN, TN, g.RED, g.UNSIGNED_BYTE, trailUnder());
+  g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, TN, TN, g.RG, g.UNSIGNED_BYTE, trailPress(trailUnder()));
   g.pixelStorei(g.UNPACK_ALIGNMENT, 4);
   g.activeTexture(g.TEXTURE7);
 }
@@ -145,7 +182,7 @@ function trailThumb(p) {
         d = q => [q[0], -0.12, q[2]];
       for (const q of [p1, p2, d(p2), p1, d(p2), d(p1)]) v(q, rgb(0x8a6a45), 13, 3, L, npack(n));
     }
-  return (p._mesh = finishMesh(L, 0.1));
+  return (p._mesh = finishMesh(L, 0.1, true));
 }
 registerProp({
   id: 'path',

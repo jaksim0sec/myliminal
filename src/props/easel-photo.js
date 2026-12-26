@@ -112,7 +112,7 @@ function easelDraw(p, flat) {
   g.uniform1f(u('rotY'), p.yaw);
   g.uniform1f(u('objS'), p.s);
   g.uniform3f(u('shift'), p.x, p.y + (p._sink || 0), p.z);
-  draw(propMesh(p));
+  draw(propLod(propMesh(p), p));
   if (flat || (!p.meta.img && !p._live)) return;
   const t = p._live ? p._live.t : picTex(p.meta.img);
   if (!t) return;

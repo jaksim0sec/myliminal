@@ -2,6 +2,9 @@
 const pad = n => String(Math.floor(n)).padStart(2, '0');
 let lastClock = '';
 const glassEls = document.querySelectorAll('[data-glass]');
+// 소품 마감 켜고 끄기: 틈 그늘, 소재 무늬, 나눠 비추는 빛 / 바닥에서 튀어 오르는 빛깔
+const CRF = [1, 1, 1, 0],
+  GND_C = { meadow: [0.42, 0.45, 0.3], water: [0.38, 0.47, 0.52], cloud: [0.9, 0.9, 0.94] };
 function frame(ms) {
   let t = ms * 0.001,
     raw = t - t0,
@@ -24,6 +27,7 @@ function frame(ms) {
   faceFrame(dt);
   ruinFrame();
   propsFrame(dt);
+  craftStep(typeof coverOn === 'function' && coverOn() ? 40 : SHOT ? 1e9 : 4);
   assistFrame(dt);
   structFrame();
   doorFrame(dt);
@@ -162,6 +166,9 @@ function frame(ms) {
   g.uniform4f(u('headC'), headW[0], headW[1], headW[2], 0.307);
   g.uniform1f(u('heroHL'), heroHL);
   g.uniform1f(u('snowK'), Fx.snow);
+  CRF[1] = Perf.lv < 3 ? 1 : 0; // 가장 가벼운 두 단계에서는 소재 무늬를 뺌
+  g.uniform4f(u('crf'), ...CRF);
+  g.uniform3fv(u('gndC'), GND_C[Space.ground] || GND_C.meadow);
   g.uniform4f(u('hero2'), Mk.x, Mk.y, Mk.z, Mk.on ? 1 : 0);
   g.uniform3fv(u('lampP'), lampPos);
   g.uniform3fv(u('lampC'), lampC);

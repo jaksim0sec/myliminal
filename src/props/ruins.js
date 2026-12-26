@@ -588,7 +588,7 @@ function ruinMesh(p) {
     if (!q) {
       const L = [];
       ruinModel(p.type, m.c, m.sd).parts.forEach((v, i) => ruinEmit(L, ruinPiece(p, i)));
-      q = finishMesh(L, RUIN_TOP[p.type] / 2);
+      q = finishMesh(L, RUIN_TOP[p.type] / 2, true);
       if (p.thumb === undefined && propMeshes.size > 60)
         for (const [a, b] of propMeshes)
           if (a.startsWith('ruin|')) {
@@ -614,7 +614,7 @@ function ruinMesh(p) {
   for (const q of f)
     if (!(an && an.ids.has(q[0]))) ruinEmit(L, ruinPiece(p, q[0]), [q[1], q[2] + gy(q[1], q[3]), q[3]], fQuat(q));
   ruinPosts(p);
-  return (p._mesh = finishMesh(L, RUIN_TOP[p.type] / 2));
+  return (p._mesh = finishMesh(L, RUIN_TOP[p.type] / 2, true));
 }
 // 정령이 부딪히는 자리 (소품 기준 [x, z, 반지름])
 function ruinPosts(p) {

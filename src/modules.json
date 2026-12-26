@@ -8,6 +8,7 @@
   "render/post.js",
   "world/terrain.js",
   "world/geometry-kit.js",
+  "props/craft.js",
   "props/models-crt.js",
   "world/streaming.js",
   "world/static-field.js",

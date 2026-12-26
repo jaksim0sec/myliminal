@@ -52,17 +52,18 @@ compile(
   P,
   g.VERTEX_SHADER,
   `
-layout(location=0)in vec3 pos;layout(location=1)in vec3 col;layout(location=2)in vec3 attr;
+layout(location=0)in vec3 pos;layout(location=1)in vec3 col;layout(location=2)in vec3 attr;layout(location=3)in vec4 part;out vec3 Lp;out vec2 AW;flat out float Sd;
 uniform vec4 view,cam,hero;uniform vec3 shift;uniform float foc,mir,shY;uniform vec2 shC;uniform float time,HEIGHT,aspect;uniform bool bake,cbake;uniform vec2 shOff;uniform vec3 csX,csY,csZ,csC,csS;
 uniform vec4 hero2;uniform float snowK;uniform sampler2D trail;out vec3 C,W,G,E,NRM;flat out float k,kr;out float depth;uniform float grow,rotY,objS;uniform vec3 lampP;
 void main(){
+ Lp=pos;AW=vec2(1,0);Sd=0.;if(part.w>.5){float q=part.w-1.;Lp=part.xyz;Sd=floor(q/1024.);q-=Sd*1024.;AW.y=floor(q/64.)/15.;AW.x=(q-floor(q/64.)*64.)/63.;}
  vec3 p=pos*objS;float rc=cos(rotY),rsn=sin(rotY);if(rotY!=0.)p=vec3(rc*p.x+rsn*p.z,p.y,-rsn*p.x+rc*p.z);p+=shift;k=attr.x;kr=attr.y;C=col;G=vec3(0);NRM=vec3(0,1,0);
  if(attr.z>.5){float q=attr.z-1.;float gx=floor(q/4096.);G=vec3((gx-2048.)/256.,(q-gx*4096.-2048.)/256.,1.);}
  else if(attr.z<-.5){float q=-attr.z-1.;float ox=floor(q/4096.);vec2 o=vec2(ox,q-ox*4096.)/4095.*2.-1.;vec3 nn=vec3(o,1.-abs(o.x)-abs(o.y));if(nn.z<0.)nn.xy=(1.-abs(nn.yx))*(step(0.,nn.xy)*2.-1.);NRM=normalize(nn);if(rotY!=0.)NRM=vec3(rc*NRM.x+rsn*NRM.z,NRM.y,-rsn*NRM.x+rc*NRM.z);}
  vec2 r=p.xz-hero.xz;
  float breeze=.42+.35*sin(dot(p.xz,vec2(1.6,.67))-time*2.25)+.2*sin(p.x*2.8+p.z*2.4-time*3.4);
  if(k==1.||k==9.){
-  vec2 tq=(p.xz-vec2(-28.,-40.))/56.;if(max(abs(tq.x-.5),abs(tq.y-.5))<.499){float tm=smoothstep(.12,.7,textureLod(trail,tq,0.).r);if(k==1.)p.y-=attr.y*1.12*tm;}
+  vec2 tq=(p.xz-vec2(-28.,-40.))/56.;if(max(abs(tq.x-.5),abs(tq.y-.5))<.499){vec2 tv=textureLod(trail,tq,0.).rg;float tm=smoothstep(.12,.7,tv.r);if(k==1.)p.y-=attr.y*max(1.12*tm,1.16*tv.g);}
   float nearDepth=cam.w-dot(p.yzx-hero.yzx,vec3(view.z,view.w*view.x,view.w*view.y));
   p.y-=attr.y*(1.-smoothstep(.36,1.6,nearDepth))+attr.y*(1.-grow)*.95;
   vec2 bend=vec2(breeze,.24*sin(time+p.x))+r*4.8*exp(-dot(r,r)*5.);
@@ -92,7 +93,7 @@ compile(
   P,
   g.FRAGMENT_SHADER,
   `
-in vec3 C,W,G,E,NRM;flat in float k,kr;in float depth;out vec4 frag;uniform bool bake,cbake;uniform vec3 lampP,lampC;uniform float heroHL,selHL;uniform vec4 tvP[4];uniform vec4 tvD[4];uniform vec3 tvC[4];
+in vec3 C,W,G,E,NRM;flat in float k,kr;in float depth;in vec3 Lp;in vec2 AW;flat in float Sd;uniform vec4 crf;uniform vec3 gndC;out vec4 frag;uniform bool bake,cbake;uniform vec3 lampP,lampC;uniform float heroHL,selHL;uniform vec4 tvP[4];uniform vec4 tvD[4];uniform vec3 tvC[4];
 uniform float time,HEIGHT,aspect,night,cloudAmt,mist,stars,csOn;uniform vec4 cam,hero,view,headC;
 uniform highp sampler2DShadow sun,cshadow;uniform vec3 csX,csY,csZ,csC,csS;
 uniform float snowK;uniform sampler2D picT;uniform vec3 sunL,litC,ambU,fogC,skyZ,skyH,sunC,sunD,moonD,mtnC,eye;uniform vec2 shOff,shC;vec3 ambC;uniform float foc,mir,ridge,bigC,moonOn,shY;uniform sampler2D cloudT;uniform vec4 sink;uniform int sN;uniform vec4 sB[4],sC[4];uniform vec3 sA[4];
@@ -107,6 +108,43 @@ vec3 smpte(vec2 p){int i=int(clamp(floor(p.x*7.),0.,6.));
  if(p.y>.25){vec3 c[7]=vec3[7](vec3(0,0,.75),vec3(0),vec3(.75,0,.75),vec3(0),vec3(0,.75,.75),vec3(0),vec3(.75));return c[i];}
  if(p.x<.18)return vec3(0,.13,.3);if(p.x<.36)return vec3(1.);if(p.x<.54)return vec3(.2,0,.42);if(p.x<.71)return vec3(.03);if(p.x<.76)return vec3(0.);if(p.x<.81)return vec3(.07);return vec3(.03);}
 uniform sampler2D trail;float trailAt(vec2 p){vec2 q=(p-vec2(-28.,-40.))/56.;return max(abs(q.x-.5),abs(q.y-.5))>.499?0.:textureLod(trail,q,0.).r;}
+float pressAt(vec2 p){vec2 q=(p-vec2(-28.,-40.))/56.;return max(abs(q.x-.5),abs(q.y-.5))>.499?0.:textureLod(trail,q,0.).g;}
+float n3(vec3 p){float i=floor(p.z),f=p.z-i;f=f*f*(3.-2.*f);return mix(n(p.xy+i*vec2(37.3,17.7)),n(p.xy+(i+1.)*vec2(37.3,17.7)),f);}
+// 소재 (craft.js가 준 부품 좌표로 그림). 화면에서 한 점보다 촘촘해지는 무늬는 스스로 옅어져서 멀리서 지글거리지 않음
+void craft(float mt,inout vec3 a,inout vec3 N,inout float rough){
+ float ao=AW.x,wr=AW.y,sd=Sd*7.31,px=length(fwidth(Lp));
+ #define FD(f) clamp(1.35-px*f*2.2,0.,1.)
+ vec3 q=Lp;float big=n3(q*2.3+sd);
+ if(mt>4.5&&mt<5.5||mt>8.5&&mt<9.5){ // 나무: 나이테를 길이로 켠 널빤지
+  float raw=mt>8.5?1.:0.,h=hash(vec2(Sd,3.7));
+  vec2 c=vec2(q.y+.05+.09*h,q.z-.05+.1*fract(h*7.3));
+  float r=length(c)+.030*n(vec2(q.x*1.7+sd,sd))+.006*n(vec2(q.x*9.+sd,c.x*30.));
+  float g1=fract(r*(74.+30.*h)),late=smoothstep(.15,.82,g1)*(1.-smoothstep(.86,1.,g1));
+  float fib=n3(vec3(q.x*7.+sd,q.yz*430.)),por=smoothstep(.70,.86,n3(vec3(q.x*19.+sd,q.yz*270.)));
+  float f1=FD(100.),f2=FD(330.);
+  a*=mix(.80,1.16,hash(vec2(Sd,9.1)))*(.90+.18*big);
+  a=mix(a,a*vec3(.66,.55,.47),late*(.62+.2*raw)*f1+.25*(1.-f1)*.62);
+  a*=1.+(.26*(fib-.5)-.30*por)*f2;
+  a=mix(a,a*1.28+vec3(.035,.028,.02),wr*(.35+.5*n3(q*38.+sd)));
+  N=normalize(N+(fib-.5)*.20*f2*(dFdx(Lp)+dFdy(Lp))/max(px,1e-5));
+  rough=.46+.18*late+.12*fib+.22*raw;
+ }else if(mt>3.5&&mt<4.5){ // 도장한 철·플라스틱: 손때, 물 빠진 모서리
+  float m2=n3(q*21.+sd),pe=n3(q*150.);
+  a*=.93+.11*big+.05*m2;
+  float ch=smoothstep(.50,.78,wr*.62+.42*n3(q*46.+sd)-.12+.1*big);
+  a=mix(a,a*1.18+.055,wr*.55);a=mix(a,mix(vec3(dot(a,vec3(.33))),a,.35)*.62+.05,ch*wr*.55);
+  N=normalize(N+(pe-.5)*.05*FD(150.));
+  rough=.30+.20*m2*big+.10*pe+ch*.2;
+ }else if(mt>2.5&&mt<3.5){ // 회벽·종이·흙·고무
+  float m2=n3(q*13.+sd),gr=n3(q*95.),g2=n3(q*240.);
+  a*=.90+.09*big+.08*m2+.07*(gr-.5)*FD(95.);a=mix(a,a*1.10+.02,wr*.5);
+  N=normalize(N+(vec3(gr,n3(q*95.+9.),g2)-.5)*.16*FD(120.));rough=.9;
+ }else if(mt<1.5){ // 결이 난 쇠
+  float br=n3(vec3(q.x*5.+sd,q.yz*520.)),m2=n3(q*17.+sd);
+  a*=.86+.16*m2+.12*(br-.5)*FD(300.);rough=.25+.07*m2+.10*br*FD(300.)+.1*(1.-ao);
+ }
+ if(mt<5.5||mt>7.5)a=mix(a,a*vec3(.62,.55,.46),(1.-ao)*(1.-ao)*.7); // 구석에 앉은 먼지와 그을음
+}
 float hashI(int a,int b){uint h=uint(a)*374761393u+uint(b)*668265263u;h=(h^(h>>13u))*1274126177u;return float(h^(h>>16u))/4294967296.;}
 float lakeSDF(vec2 q){float x=q.x,z=q.y+260.;
  float d=length(vec2(x*.8,z+195.))-164.+6.*sin(x*.05+z*.03)+3.5*sin(x*.11-z*.07+1.3)+1.6*sin(x*.27+z*.19);
@@ -125,8 +163,9 @@ void main(){
  ambC=ambU;if(mir>.5&&W.y<0.)discard;
  if(k==12.){frag=vec4(sky(skyRay()),1.);return;}
  if(k!=5.)ambC*=pow(inside(W),vec3(.4545));vec2 p=W.xz;vec3 a=C;
- if(k==9.&&trailAt(p)>.2)discard;   // 길에 걸친 꽃잎은 늘이지 않고 잘라냄
- if(k==0.){float tm=trailAt(p);if(tm>.004){float e=smoothstep(.3,.72,tm+(n(p*4.6)-.5)*.34);
+ if(k==9.&&(trailAt(p)>.2||pressAt(p)>.3))discard;   // 길에 걸친 꽃잎은 늘이지 않고 잘라냄
+ if(bake||cbake){frag=vec4(1.);return;}
+ if(k==0.){float tm=trailAt(p);a*=1.-.42*pressAt(p);if(tm>.004){float e=smoothstep(.3,.72,tm+(n(p*4.6)-.5)*.34);
   a=mix(a,a*vec3(1.02,.93,.78),smoothstep(.02,.4,tm)*.8);
   a=mix(a,vec3(.70,.62,.455)*(.86+.13*n(p*8.)+.09*n(p*27.)),e);}}
  if(snowK>.01&&!bake&&!cbake){float snowK=snowK*(1.-roofed(W));vec3 SW=vec3(.90,.93,.985);
@@ -204,7 +243,10 @@ void main(){
   vec3 N=normalize(NRM);if(dot(N,Vd)<0.)N=-N;
   float mt=kr,rough=mt<.5?.5:mt<1.5?.3:mt<2.5?.75:mt<3.5?.9:mt<4.5?.42:mt>8.5?.5:mt>7.5?.86:.7,metal=mt<1.5?1.:0.;
   if(mt>9.5&&mt<10.5)a=texture(picT,C.xy).rgb;
-  if(mt>7.5&&mt<9.5){float e1=n(W.xz*2.1+W.y*1.7),e2=n(vec2(W.x+W.z,W.y)*13.),e3=n(vec2(W.x-W.z,W.y*(mt>8.5?.35:1.))*47.);a*=mt>8.5?.90+.10*e1+.10*e3:.80+.17*e1+.12*e2+.13*e3;
+  if(mt>12.5&&mt<13.5&&crf.y>.5&&Sd>.5){vec3 q=Lp;float fw=clamp(1.3-length(fwidth(q))*900.,0.,1.);a*=1.+.16*(.5+.5*sin(q.x*2600.)*sin(q.z*2600.)-.5)*fw;a*=.94+.12*n3(q*11.);}
+  float ao=mix(1.,AW.x,crf.x);bool fine=crf.z>.5&&(mt<5.5||mt>7.5&&mt<10.5);
+  if(crf.y>.5&&fine&&(mt<7.5||mt>8.5&&mt<9.5))craft(mt,a,N,rough);
+  else if(mt>7.5&&mt<9.5){float e1=n(W.xz*2.1+W.y*1.7),e2=n(vec2(W.x+W.z,W.y)*13.),e3=n(vec2(W.x-W.z,W.y*(mt>8.5?.35:1.))*47.);a*=mt>8.5?.90+.10*e1+.10*e3:.80+.17*e1+.12*e2+.13*e3;
    if(mt<8.5&&!bake&&!cbake){float st=smoothstep(.55,.9,n(vec2((W.x+W.z)*5.,W.y*.7)))*.16;a*=1.-st;N=normalize(N+.16*vec3(n(W.yz*31.)-.5,n(W.xz*31.)-.5,n(W.xy*31.)-.5));}}
   if(snowK>.01&&mt<9.5&&(mt<5.5||mt>6.5)&&!bake&&!cbake){float up=smoothstep(.52,.80,N.y+.22*(n(W.xz*7.)-.5))*snowK*(1.-roofed(W));a=mix(a,vec3(.90,.93,.985),up);metal*=1.-up;rough=mix(rough,.9,up);}
   float ndl=max(dot(N,sunL),0.),nv=max(dot(N,Vd),0.),sh=cs*sunlit*light;
@@ -214,6 +256,25 @@ void main(){
   if(mt>7.5&&mt<8.5)env=mix(env,vec3(dot(env,vec3(.3,.59,.11))),.72)*1.22+litC*vec3(.075,.07,.055)*(1.2-N.y*.6);
   vec3 lc=lampLight(W,N)+tvLight(W,N);
   vec3 col=a*(1.-metal)*(env*.9+litC*ndl*sh+lc*1.2)+(F0+(1.-F0)*fr)*(env*(.35+.5*(1.-rough))+litC*spec*sh*1.6+lc*.9)+a*metal*(env*.18+lc*.5);
+  if(fine){
+   lc/=1.+.55*max(max(lc.r,lc.g),lc.b); // 전구 여럿이 겹쳐도 하얀 벽이 타지 않게
+   // 하늘·해 쪽·땅에서 튀는 빛을 나눔. 그늘에서도 면마다 밝기와 빛깔이 갈림
+   vec3 hz=mix(skyH,fogC,.4),gb=gndC*(ambC*.5+litC*(.28+.30*max(sunL.y,0.)));
+   vec3 top=mix(hz,mix(skyH,skyZ,.55),smoothstep(.1,.9,N.y));top=mix(top,vec3(dot(top,vec3(.3,.59,.11))),.42)*1.06;
+   vec3 en=mix(gb,top,smoothstep(-1.,.25,N.y));
+   float sd1=dot(normalize(N+vec3(0,1e-3,0)),normalize(vec3(sunL.x,.25,sunL.z)));
+   en=en*(.80+.22*sd1)+litC*.13*max(sd1,0.)*(1.-.5*sh)+gb*.35*exp(-max(W.y-hero.y,0.)*2.2)*(1.-max(N.y,0.));
+   vec3 aoC=mix(vec3(ao),vec3(1.),a*(1.-ao)*.55);aoC*=mix(.86,1.,ao);
+   vec3 dN=fwidth(N);rough=min(1.,sqrt(rough*rough+min(dot(dN,dN)*.5,.45))); // 가는 모서리의 반짝임이 지글거리지 않게
+   float r2=rough*rough,nh=max(dot(N,H),0.),lh=max(dot(sunL,H),0.),dn=nh*nh*(r2*r2-1.)+1.0001;
+   float sp=min(r2*r2/(dn*dn*max(.1,lh*lh)*(r2*4.+2.)),7.)*ndl;
+   vec3 Rf=reflect(-Vd,N),F=F0+(max(vec3(1.-rough),F0)-F0)*fr;
+   float bl=.03+rough*.75;
+   vec3 rf=mix(mix(gb,vec3(dot(gb,vec3(.33))),.45)*.95,mix(hz*1.12,mix(skyH,skyZ,.8),smoothstep(0.,.75,Rf.y)),smoothstep(-bl,bl,Rf.y));
+   rf+=litC*pow(max(dot(Rf,sunL),0.),mix(48.,4.,rough))*.22*(.35+.65*sh);
+   float so=clamp(pow(nv+ao,2.)-1.+ao,0.,1.);
+   col=a*(1.-metal)*(en*aoC+litC*ndl*sh*mix(.72,1.,ao)+lc*1.2*mix(.6,1.,ao))+rf*F*so*mix(1.,.62,rough)+(litC*sp*sh+lc*.35)*F+a*metal*(en*.22*aoC+lc*.5);
+  }
   if(mt>5.5&&mt<6.5)col=a*1.6;
   if(mt>6.5&&mt<7.5){ // 하얀 대리석: 무늬 없이 매끈, 반사는 아주 옅게
    if(!bake&&!cbake){ // 캐릭터를 가리는 앞쪽 벽은 그 둘레만 비움
@@ -230,7 +291,7 @@ void main(){
    col=mix(dif,rf,.12+.5*pow(1.-nv,4.))+litC*pow(max(dot(N,H),0.),220.)*sh*.55;
   }
   if(mt>10.5&&mt<11.5)col=mix(a*vec3(1.12,.92,.66),mix(a,vec3(1.,.93,.78),.55)*1.55,pow(nv,2.4)); // 켜진 전구: 테두리는 유리 빛깔, 가운데는 하얗게
-  if(mt>12.5)col=a*(mix(ambC,vec3(dot(ambC,vec3(.33))),.35)*.92+litC*mix(.34,1.,sh)*(.42+.4*ndl+.22*max(dot(-Vd,sunL),0.))+lc*1.3); // 꽃잎: 그늘에서도 빛이 비쳐 들어 탁해지지 않음
+  if(mt>13.5)col=a*a*1.28*(.72+.42*nv)+a*(env*.25+litC*ndl*sh*.35);else if(mt>12.5)col=a*(mix(ambC,vec3(dot(ambC,vec3(.33))),.35)*.92+litC*mix(.34,1.,sh)*(.42+.4*ndl+.22*max(dot(-Vd,sunL),0.))+lc*1.3)*mix(vec3(ao),vec3(1.),.35+.3*a); // 꽃잎: 그늘에서도 빛이 비쳐 들어 탁해지지 않음
   if(mt>11.5&&mt<12.5){ // 잔잔한 검은 물. 솟는 자리에서 둥근 물결이 퍼지고 하늘과 가까운 불빛이 비침
    vec2 q=C.xy*16.-8.,gr=(vec2(n(q*3.1+time*.31),n(q*3.7-time*.27))-.5)*.05;
    for(int i=-1;i<2;i++){vec2 d=q-vec2(float(i)*1.8,0.);float r=length(d)+1e-3;gr+=d/r*cos(r*30.-time*5.)*exp(-r*2.1)*.17;}

@@ -38,7 +38,7 @@ const cairnStones = (() => {
 function cairnStone(s, y = s.y) {
   const cs = cos(s.a),
     sn = sin(s.a);
-  MATR = 3;
+  MATR = 8; // 물에 닳은 돌
   surface(
     (a, b) => {
       const t = PI * b,
@@ -47,9 +47,9 @@ function cairnStone(s, y = s.y) {
         z = cos(a) * sin(t) * s.r * s.w * k;
       return [s.x + x * cs + z * sn, y + cos(t) * s.h, s.z - x * sn + z * cs];
     },
-    18,
-    9,
-    s.col,
+    26,
+    14,
+    mixHex(s.col, 0xffffff, 0.16),
   );
 }
 const cairnShown = () => Math.min(CAIRN_MAX, CAIRN_START + Cairn.n) - (Cairn.drop ? 1 : 0);
@@ -66,7 +66,7 @@ registerProp({
     g.uniform1f(u('rotY'), p.yaw);
     g.uniform1f(u('objS'), p.s);
     g.uniform3f(u('shift'), p.x, p.y + (p._sink || 0), p.z);
-    draw(propMesh(p));
+    draw(propLod(propMesh(p), p));
     if (!Cairn.drop) return;
     const t = (performance.now() - Cairn.drop) / 620,
       y = t < 1 ? 0.75 * (1 - t * t) : 0;

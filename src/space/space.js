@@ -642,7 +642,7 @@ function structThumb(p) {
     }
   let y1 = 0;
   for (let i = 1; i < L.length; i += 9) y1 = Math.max(y1, L[i]);
-  return (p._mesh = finishMesh(L, y1 / 2));
+  return (p._mesh = finishMesh(L, y1 / 2, true));
 }
 
 // ---------- 매 프레임 준비 ----------
@@ -906,7 +906,9 @@ function reflectPass(w, h, bodyN) {
   drawStructs(true);
   g.useProgram(P);
   g.uniform1f(u('mir'), 1);
+  reflecting = true;
   drawProps(false);
+  reflecting = false;
   draw([dyn, bodyN]);
   if (Mk.on && Mk.n) draw([Mk.buf, Mk.n]);
   g.uniform1f(u('mir'), 0);

@@ -82,6 +82,7 @@ src/
   hero              내 정령, 옷, 얼굴 그리기, 앉아 있는 주인
   letter            편지 모양·쓰기·보내는 연출·편지함
   photo ui          필터 / 시트, 공유, 카메라, 서랍
+  props/craft.js    소품 마감: 부품마다 결·모서리 깎기·틈 그늘·멀리서 볼 줄인 모양, 조형 도구(sweep·slab·blade·cushion·lathe2)
   net app           서버 연결, 열쇠, 알림 / 켜기, 저장, 매 프레임
   brand             공식 로고 넣는 곳
 assets/             모델, 옷, 글꼴, 스티커

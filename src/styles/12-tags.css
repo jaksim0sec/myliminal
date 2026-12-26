@@ -42,6 +42,7 @@
   text-shadow: none;
 }
 #tagF {
+  margin: 0; /* 입력칸 공통 여백이 걸려서 알약보다 내려앉던 것 */
   display: flex;
   align-items: center;
   gap: 5px;

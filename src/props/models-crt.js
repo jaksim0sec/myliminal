@@ -1,7 +1,7 @@
 // 브라운관 TV 3종 모델 빌더 + 들판 자연 배치 스팟(tvSpot)
 // Old CRT televisions showing colour bars, scattered thinly over the land.
 function sbox(cx, cy, cz, a, b, c, e, col, n = 24, m = 12) {
-  const sp = (v, e) => Math.sign(v) * Math.pow(abs(v), e);
+  const sp = (v, e) => (abs(v) < 1e-9 ? 0 : Math.sign(v) * Math.pow(abs(v), e)); // 한 바퀴 돈 끝이 벌어지지 않게
   surface(
     (u, v) => {
       const th = PI * v - PI / 2,

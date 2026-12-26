@@ -482,6 +482,8 @@ try {
     assert.match(await shown(), /table/);
     assert.doesNotMatch(await shown(), /mailbox|crt/);
     await G.shot('6-tags');
+    const box = await G.run('[tagF,document.querySelector(".tgc")].map(e=>{const r=e.getBoundingClientRect();return[r.top,r.height]})');
+    assert.deepEqual(box[0], box[1]); // 찾기 칸과 꼬리표의 높이가 같음
     await G.p.fill('#tagQ', '기차');
     await G.wait(400);
     assert.equal(await shown(), 'train'); // 꼬리표를 켜 뒀어도 전체에서, 다른 말로 찾아도 나옴
@@ -491,6 +493,7 @@ try {
     const n = await G.run('Props.list.length');
     await G.tap('.cell[aria-label="긴 테이블 놓기"]', 2500);
     assert.deepEqual(await G.run('[Props.list.length,Edit.sel.type]'), [n + 1, 'table']); // 같은 터치로 두 개가 놓이지 않음
+    await G.until('propMesh(Edit.sel)[2]&&!propMesh(Edit.sel).raw', 60000); // 놓은 뒤에 마감이 끝남
     assert.ok((await G.run('hypot(Edit.sel.x-Edit.focus[0],Edit.sel.z-Edit.focus[1])')) < 6.5); // 보는 곳 가까이에 놓임
     await G.shot('6-table');
     const ride = await G.run(`(()=>{const t=Edit.sel,l=Props.add('lamp',t.x+3,t.z+3);moveProp(l,t.x+.2,t.z);const a=l.h;

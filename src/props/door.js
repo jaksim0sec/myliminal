@@ -89,6 +89,7 @@ function doorPart(col, part) {
   else put(DOOR_M[0], cc, 4);
   m = mesh(L);
   m.L = L;
+  m.raw = { A: Float32Array.from(L), marks: [], ground: !part };
   doorMs.set(key, m);
   return m;
 }
@@ -168,10 +169,12 @@ function doorDraw(p, flat) {
   }
   g.uniform1f(u('rotY'), p.yaw);
   g.uniform3f(u('shift'), p.x, p.y, p.z);
+  craftWant(doorPart(p.meta.c, 0));
   draw(doorPart(p.meta.c, 0));
   const o = -0.45 * p.s;
   g.uniform1f(u('rotY'), p.yaw + (p._open ?? 0.42));
   g.uniform3f(u('shift'), p.x + cos(p.yaw) * o, p.y, p.z - sin(p.yaw) * o);
+  craftWant(doorPart(p.meta.c, 1));
   draw(doorPart(p.meta.c, 1));
 }
 registerProp({

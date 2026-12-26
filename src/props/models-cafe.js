@@ -9,10 +9,7 @@ const GLOW = [0xffa84a, 0xffd9a0, 0xff8a86],
   WOODS = [0x6b4226, 0xb98a58, 0x2b211b],
   COPPER = 0xb06a45,
   INK = 0x1b1c1f;
-function polyTube(pts, r0, r1, col, n = 5) {
-  for (let i = 1; i < pts.length; i++)
-    tube(pts[i - 1], pts[i], lerp(r0, r1, (i - 1) / (pts.length - 1)), lerp(r0, r1, i / (pts.length - 1)), col, n);
-}
+const polyTube = (pts, r0, r1, col, n = 5) => sweep(pts, t => lerp(r0, r1, t), col, n);
 // 돌려 깎은 모양: [반지름, 높이] 줄
 const lathe = (x, y, z, prof, col, n = 16) =>
   surface(
@@ -161,7 +158,7 @@ function plainDraw(p) {
   g.uniform1f(u('rotY'), p.yaw);
   g.uniform1f(u('objS'), p.s);
   g.uniform3f(u('shift'), p.x, p.y + (p._sink || 0), p.z);
-  draw(propMesh(p));
+  draw(propLod(propMesh(p), p));
 }
 function bulbsDraw(p, flat) {
   plainDraw(p);
@@ -313,110 +310,68 @@ function buildPendant(m) {
 const LANT = [0x2f5a48, 0xc24b32, 0xe6dfcf, 0x2b2d30];
 function buildLantern(m) {
   withKit(() => {
-    const col = LANT[m.c] || LANT[0];
+    const col = LANT[m.c] || LANT[0],
+      st = 0xc6c3ba,
+      br = 0xd0a85c;
+    // 기름통: 눌러 찍은 골, 주유구, 심지 손잡이
     MATR = 4;
-    lathe(
-      0,
-      0,
-      0,
-      [
-        [0.002, 0.001],
-        [0.1, 0.001],
-        [0.108, 0.02],
-        [0.1, 0.06],
-        [0.075, 0.078],
-        [0.002, 0.08],
-      ],
-      col,
-      22,
-    );
-    lathe(
-      0,
-      0.235,
-      0,
-      [
-        [0.08, 0],
-        [0.09, 0.012],
-        [0.074, 0.045],
-        [0.036, 0.066],
-        [0.03, 0.09],
-        [0.002, 0.094],
-      ],
-      col,
-      22,
-    );
-    MATR = 11;
-    lathe(
-      0,
-      0.078,
-      0,
-      [
-        [0.058, 0],
-        [0.072, 0.03],
-        [0.076, 0.08],
-        [0.07, 0.13],
-        [0.06, 0.16],
-      ],
-      GLOW[0],
-      20,
-    );
+    lathe(0, 0, 0, [[0.002, 0.001], [0.098, 0.001], [0.108, 0.006], [0.11, 0.018], [0.107, 0.024], [0.107, 0.03], [0.11, 0.036], [0.106, 0.052], [0.094, 0.064], [0.06, 0.074], [0.046, 0.078], [0.002, 0.079]], col, 40);
     MATR = 1;
-    for (let i = 0; i < 4; i++) {
-      const a = (i * PI) / 2 + PI / 4;
-      tube([sin(a) * 0.087, 0.06, cos(a) * 0.087], [sin(a) * 0.087, 0.245, cos(a) * 0.087], 0.0045, 0.0045, 0xb9b6ae, 6);
-    }
+    lathe(0.07, 0.066, 0.034, [[0.017, 0], [0.017, 0.012], [0.0135, 0.015], [0.002, 0.0155]], br, 14);
+    lathe(0, 0.074, 0, [[0.05, 0], [0.056, 0.004], [0.056, 0.014], [0.064, 0.018], [0.064, 0.023], [0.03, 0.026], [0.02, 0.036], [0.013, 0.038]], br, 28);
+    sweep([[0, 0.09, 0.05], [0, 0.09, 0.105]], 0.0032, st, 7);
+    lathe2([0, 0.09, 0.102], [0, 0, 1], [[0.016, 0], [0.0165, 0.004], [0.014, 0.007], [0.002, 0.0075]], st, 14);
+    // 불꽃
+    MATR = 11;
+    lathe(0, 0.108, 0, [[0.002, 0], [0.014, 0.01], [0.0165, 0.022], [0.011, 0.045], [0.004, 0.066], [0.0005, 0.076]], 0xffcf7a, 14);
+    // 옆 기둥 관과 유리를 잡는 철사
+    MATR = 4;
+    for (const s of [-1, 1]) sweep(bend([[s * 0.094, 0.05, 0], [s * 0.112, 0.085, 0], [s * 0.112, 0.27, 0], [s * 0.05, 0.312, 0]], 0.03), 0.0078, col, 12);
+    MATR = 1;
+    for (const y of [0.132, 0.19]) sweep(Array.from({ length: 33 }, (_, i) => { const a = (i / 32) * T, r = y < 0.15 ? 0.079 : 0.081; return [sin(a) * r, y + 0.006 * cos(a * 2), cos(a) * r]; }), 0.0022, st, 5);
+    for (const a of [0.5, 2.64, 3.64, 5.78]) sweep([0, 1, 2, 3, 4, 5].map(i => [sin(a) * [0.062, 0.076, 0.082, 0.081, 0.07, 0.058][i], 0.096 + i * 0.0285, cos(a) * [0.062, 0.076, 0.082, 0.081, 0.07, 0.058][i]]), 0.0022, st, 5);
+    // 갓과 굴뚝: 바람구멍이 돌아가며 뚫림
+    MATR = 4;
+    lathe(0, 0.236, 0, [[0.05, 0], [0.078, 0.002], [0.098, 0.008], [0.1, 0.013], [0.078, 0.028], [0.05, 0.04], [0.044, 0.046], [0.044, 0.07], [0.05, 0.073], [0.051, 0.079], [0.036, 0.092], [0.012, 0.098], [0.002, 0.099]], col, 36);
+    MATR = 3;
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * T; quad([sin(a) * 0.0446, 0.294, cos(a) * 0.0446], [cos(a) * 0.0055, 0, -sin(a) * 0.0055], [0, 0.0075, 0], 0x120f0c); }
+    // 들고 다니는 손잡이
+    MATR = 1;
     const h = [];
-    for (let i = 0; i <= 12; i++) h.push([cos((i / 12) * PI) * 0.1, 0.24 + sin((i / 12) * PI) * 0.17, 0]);
-    polyTube(h, 0.005, 0.005, 0xb9b6ae, 6);
+    for (let i = 0; i <= 18; i++) h.push([cos((i / 18) * PI) * 0.116, 0.225 + sin((i / 18) * PI) * 0.2, 0.012]);
+    sweep(h, 0.0036, st, 8);
+    for (const s of [-1, 1]) sweep(Array.from({ length: 11 }, (_, i) => [s * 0.116 + 0.008 * sin((i / 10) * T), 0.222 + 0.008 * cos((i / 10) * T), 0.012]), 0.0024, st, 5);
+    MATR = 5;
+    sweep([[-0.03, 0.4215, 0.012], [0, 0.426, 0.012], [0.03, 0.4215, 0.012]], 0.0088, WOODS[1], 12);
   });
 }
+// 랜턴 유리: 배가 부른 둥근 갓
+const lanternGlass = () =>
+  lathe(0, 0.096, 0, [[0.05, 0], [0.066, 0.018], [0.0745, 0.05], [0.0735, 0.085], [0.06, 0.12], [0.046, 0.146]], 0xffffff, 28);
 function buildLamp(m) {
   withKit(() => {
+    const br = 0xcba765;
+    // 돌려 깎은 나무 기둥: 구슬과 홈
     MATR = 5;
-    lathe(
-      0,
-      0,
-      0,
-      [
-        [0.002, 0.001],
-        [0.085, 0.001],
-        [0.09, 0.02],
-        [0.05, 0.036],
-        [0.032, 0.08],
-        [0.046, 0.14],
-        [0.034, 0.2],
-        [0.014, 0.23],
-        [0.012, 0.3],
-      ],
-      WOODS[m.w] || WOODS[1],
-      20,
-    );
-    MATR = 11;
-    lathe(
-      0,
-      0.215,
-      0,
-      [
-        [0.165, 0],
-        [0.14, 0.055],
-        [0.108, 0.125],
-        [0.076, 0.19],
-      ],
-      0xf0c088,
-      26,
-    );
+    lathe(0, 0, 0, [[0.002, 0.004], [0.086, 0.004], [0.091, 0.009], [0.091, 0.017], [0.084, 0.023], [0.066, 0.028], [0.06, 0.034], [0.036, 0.042], [0.029, 0.05], [0.033, 0.056], [0.033, 0.062], [0.027, 0.068], [0.034, 0.088], [0.046, 0.118], [0.049, 0.142], [0.043, 0.168], [0.029, 0.19], [0.022, 0.2], [0.028, 0.206], [0.028, 0.212], [0.019, 0.218], [0.002, 0.219]], WOODS[m.w] || WOODS[1], 40);
     MATR = 3;
-    lathe(
-      0,
-      0.212,
-      0,
-      [
-        [0.167, 0],
-        [0.167, 0.007],
-      ],
-      0xe9dcc4,
-      26,
-    );
+    lathe(0, 0, 0, [[0.08, 0], [0.082, 0.005], [0.002, 0.005]], 0x3a3d38, 28);
+    MATR = 1;
+    lathe(0, 0.218, 0, [[0.016, 0], [0.016, 0.004], [0.0095, 0.008], [0.0095, 0.03], [0.018, 0.034], [0.0185, 0.062], [0.014, 0.068]], br, 18);
+    // 갓을 거는 살과 꼭지
+    for (const s of [-1, 1]) sweep(bend([[s * 0.016, 0.25, 0], [s * 0.058, 0.285, 0], [s * 0.05, 0.4, 0], [0, 0.412, 0]], 0.03), 0.0026, br, 6);
+    lathe(0, 0.409, 0, [[0.01, 0], [0.01, 0.004], [0.005, 0.009], [0.0085, 0.017], [0.0065, 0.025], [0.001, 0.029]], br, 14);
+    // 당기는 줄
+    for (let i = 0; i < 13; i++) ball(0.034, 0.262 - i * 0.0075, 0.03, 0.0026, 0.0026, 0.0026, br, 6);
+    lathe(0.034, 0.152, 0.03, [[0.001, 0], [0.0062, 0.004], [0.0052, 0.012], [0.002, 0.018]], br, 10);
+    // 주름 잡은 천 갓: 전구 높이가 가장 밝고 위아래로 갈수록 짙음
+    MATR = 14;
+    const N = 44,
+      y0 = 0.212,
+      y1 = 0.404;
+    surface((a, b) => { const r = lerp(0.172, 0.082, Math.pow(b, 0.94)) + 0.0032 * sin(a * N); return [sin(a) * r, lerp(y0, y1, b), cos(a) * r]; }, N * 6, 7, b => mix3(rgb(0xe79a4e), rgb(0xffe6b8), Math.exp(-Math.pow((b - 0.4) * 2.5, 2))));
+    MATR = 13;
+    for (const [y, r] of [[y0, 0.1735], [y1, 0.0835]]) sweep(Array.from({ length: 49 }, (_, i) => [sin((i / 48) * T) * r, y, cos((i / 48) * T) * r]), 0.0045, 0xe9dcc4, 7);
   });
 }
 
@@ -425,31 +380,53 @@ const TBL = { y: 0.75, hw: 1.3, hd: 0.36 };
 function buildTable(m) {
   withKit(() => {
     const w = WOODS[m.w] || WOODS[0],
-      lg = m.w === 2 ? INK : mixHex(w, 0x000000, 0.18);
+      lg = m.w === 2 ? INK : mixHex(w, 0x000000, 0.12),
+      brass = 0xc9a56a;
+    // 널빤지 다섯 장 + 양 끝을 잡아 주는 가로 널
     MATR = 5;
-    obox([0, TBL.y - 0.025, 0], [TBL.hw, 0, 0], [0, 0.025, 0], [0, 0, TBL.hd], w);
+    const n = 5,
+      pw = (TBL.hd * 2) / n;
+    for (let i = 0; i < n; i++) obox([0, TBL.y - 0.022, -TBL.hd + pw * (i + 0.5)], [TBL.hw - 0.092, 0, 0], [0, 0.022, 0], [0, 0, pw / 2 - 0.0012], w);
     for (const s of [-1, 1]) {
-      for (const t of [-1, 1]) tube([s * 0.98, TBL.y - 0.05, t * 0.1], [s * 1.12, 0, t * 0.31], 0.024, 0.02, lg, 8);
-      tube([s * 1.06, 0.33, -0.21], [s * 1.06, 0.33, 0.21], 0.015, 0.015, lg, 6);
-    }
-    tube([-1.06, 0.33, 0], [1.06, 0.33, 0], 0.015, 0.015, lg, 6);
-    if (m.st)
-      for (const x of [-0.82, 0, 0.82]) {
-        const z = 0.68;
-        MATR = 5;
-        for (const [a, b] of [
-          [-1, -1],
-          [1, -1],
-          [-1, 1],
-          [1, 1],
-        ])
-          tube([x + a * 0.09, 0.41, z + b * 0.08], [x + a * 0.15, 0, z + b * 0.14], 0.016, 0.013, WOODS[1], 7);
-        MATR = 1;
-        for (const b of [-1, 1]) tube([x - 0.125, 0.17, z + b * 0.115], [x + 0.125, 0.17, z + b * 0.115], 0.006, 0.006, 0x9a9a9c, 6);
+      obox([s * (TBL.hw - 0.046), TBL.y - 0.022, 0], [0.0445, 0, 0], [0, 0.0225, 0], [0, 0, TBL.hd], w);
+      for (const z of [-0.24, 0, 0.24]) {
         MATR = 3;
-        sbox(x, 0.445, z, 0.17, 0.04, 0.155, 0.45, 0x8f8a83, 20, 8);
-        sbox(x, 0.56, z + 0.15, 0.165, 0.1, 0.024, 0.45, 0x8f8a83, 20, 8);
+        lathe(s * (TBL.hw - 0.046), TBL.y - 0.0012, z, [[0.009, 0.0002], [0.008, 0.0018], [0.0005, 0.0019]], 0x3a2518, 12);
+        MATR = 5;
       }
+      obox([0, TBL.y - 0.075, s * (TBL.hd - 0.09)], [1.0, 0, 0], [0, 0.03, 0], [0, 0, 0.011], lg);
+      obox([s * 1.0, TBL.y - 0.075, 0], [0.011, 0, 0], [0, 0.03, 0], [0, 0, TBL.hd - 0.09], lg);
+      // 아래로 가늘어지며 벌어지는 다리와 놋쇠 발
+      for (const t of [-1, 1]) {
+        const a = [s * 0.97, TBL.y - 0.05, t * 0.2],
+          b = [s * 1.13, 0.0, t * 0.32];
+        sweep([a, v3add(a, sub3(b, a), 0.88)], q => 0.027 - 0.0085 * q, lg, 16);
+        MATR = 1;
+        sweep([v3add(a, sub3(b, a), 0.86), b], q => 0.0196 - 0.003 * q, brass, 16);
+        MATR = 5;
+      }
+      sweep([[s * 1.055, 0.35, -0.255], [s * 1.055, 0.35, 0.255]], 0.0135, lg, 12);
+    }
+    sweep([[-1.055, 0.35, 0], [1.055, 0.35, 0]], 0.0135, lg, 12);
+    if (m.st)
+      [-0.82, 0, 0.82].forEach((x, i) => {
+        const z = 0.68 + 0.02 * (i % 2),
+          sc = 0x8f8a83,
+          at = (q, y, r) => [x + q, y, z + r];
+        MATR = 5;
+        for (const a of [-1, 1])
+          for (const b of [-1, 1]) sweep([at(a * 0.1, 0.425, b * 0.09), at(a * 0.165, 0.0, b * 0.155)], q => 0.0175 - 0.006 * q, WOODS[1], 12);
+        MATR = 1;
+sweep(Array.from({ length: 37 }, (_, k) => { const t = (k / 36) * T; return at(sin(t) * 0.158, 0.17, cos(t) * 0.147); }), 0.0055, brass, 7);
+        // 천을 씌운 앉는 자리: 가운데가 꺼지고 둘레에 박음선
+        MATR = 3;
+        cushion((a, b, c) => at(a, 0.455 + b - 0.01 * Math.exp(-(a * a + c * c) * 60) * (b > 0 ? 1 : 0), c), 0.18, 0.031, 0.167, sc);
+        sweep(Array.from({ length: 49 }, (_, k) => { const t = (k / 48) * T, e = v0 => (abs(v0) < 1e-9 ? 0 : Math.sign(v0) * Math.pow(abs(v0), 0.5)); return at(e(sin(t)) * 0.1805, 0.455, e(cos(t)) * 0.1675); }), 0.004, mixHex(sc, 0xffffff, 0.22), 6);
+        // 등받이: 몸을 감싸듯 휨
+        cushion((a, b, c) => at(a, 0.655 + b + 0.35 * (0.03 - a * a), 0.168 + c - 1.1 * a * a + 0.16 * b), 0.174, 0.088, 0.02, sc);
+        MATR = 5;
+        for (const s of [-1, 1]) sweep([at(s * 0.09, 0.43, 0.12), at(s * 0.098, 0.52, 0.168), at(s * 0.1, 0.65, 0.176)], 0.0095, WOODS[1], 10);
+      });
   });
 }
 function mixHex(a, b, t) {
@@ -590,20 +567,13 @@ function buildGreen(m) {
   });
 }
 function leaves(x, y, z, n, R0, sd) {
-  MATR = 13;
   for (let i = 0; i < n; i++) {
     const a = hashI(sd * 31 + i, 7) * T,
       e = 0.25 + hashI(sd * 17 + i, 11) * 1.1,
       d = [sin(a) * cos(e), sin(e), cos(a) * cos(e)],
-      r = R0 * (0.5 + 0.5 * hashI(i, sd + 2)),
-      sdv = norm3(cross3(d, [0, 1, 0.01])),
-      c0 = [x + d[0] * r, y + d[1] * r, z + d[2] * r],
-      s = 0.03 + 0.022 * hashI(i, sd + 5),
-      col = [0x4f7a3f, 0x6a9450, 0x3d6338][Math.floor(hashI(i, sd + 9) * 3)],
-      tip = v3add(c0, d, s * 1.7),
-      back = v3add(c0, d, -s * 1.7);
-    facet(back, v3add(c0, sdv, s), tip, col);
-    facet(back, tip, v3add(c0, sdv, -s), col);
+      r = R0 * (0.35 + 0.5 * hashI(i, sd + 2)),
+      s = 0.034 + 0.024 * hashI(i, sd + 5);
+    blade([x + d[0] * r, y + d[1] * r, z + d[2] * r], d, s * 3.1, s * 0.95, 0.35, [0x4f7a3f, 0x6a9450, 0x3d6338][Math.floor(hashI(i, sd + 9) * 3)], 3);
   }
 }
 // 유리는 비치게 따로 그림
@@ -697,11 +667,16 @@ function buildBlossom(m) {
         mid = v3add(p, d, len * 0.5).map((x, i) => x + (i === 1 ? 0 : (hashI(me, i + 1) - 0.5) * len * 0.22)),
         q = v3add(p, d, len);
       MATR = 9;
-      tube(p, mid, r, r * 0.84, bark, k > 3 ? 9 : 5);
-      tube(mid, q, r * 0.84, r * 0.66, bark, k > 3 ? 9 : 5);
+      // 가지는 이음매 없이 휘고, 밑동은 뿌리 쪽으로 벌어지며 옹이가 짐
+      sweep(
+        k > 3 ? [p, v3add(p, sub3(mid, p), 0.33), v3add(p, sub3(mid, p), 0.66), mid, v3add(mid, sub3(q, mid), 0.5), v3add(q, d, r * 0.4)] : [p, mid, v3add(q, d, r * 0.3)],
+        t => r * lerp(1.02, 0.66, t) * (k === 5 ? 1 + 0.75 * Math.pow(Math.max(0, 1 - t * 2.6), 2) + 0.05 * sin(t * 23) : 1),
+        bark,
+        k > 3 ? 14 : k > 1 ? 7 : 5,
+      );
       if (k < 3) {
         MATR = 13;
-        const n = k ? 4 : 9;
+        const n = k ? 3 : 8;
         for (let i = 0; i < n; i++) {
           const a = hashI(me * 13 + i, 5) * T,
             z = hashI(me * 7 + i, 8) * 2 - 1,
@@ -712,15 +687,18 @@ function buildBlossom(m) {
             s1 = norm3(cross3(up, [0.3, 0.2, 1])),
             s2 = cross3(up, s1),
             s = 0.054 + 0.03 * hashI(me + i, 33);
-          // 겹꽃 한 송이: 마름모 꽃잎 둘을 엇갈려 놓음
-          for (const [e1, e2] of [
-            [s1, s2],
-            [s2, s1],
-          ]) {
-            const P0 = [v3add(o, e1, s * 1.25), v3add(o, e2, s * 0.62), v3add(o, e1, -s * 1.25), v3add(o, e2, -s * 0.62)],
-              col = cs[(me + i) % 3];
-            facet(P0[0], P0[1], P0[2], col);
-            facet(P0[0], P0[2], P0[3], col);
+          // 꽃 한 송이: 끝이 살짝 들린 꽃잎 다섯 장
+          for (let j = 0; j < 5; j++) {
+            const t = (j / 5) * T + a,
+              e1 = v3add(s1.map(x => x * cos(t)), s2, sin(t)),
+              e2 = v3add(s1.map(x => -x * sin(t)), s2, cos(t)),
+              c1 = v3add(v3add(o, e1, s * 0.78), up, s * 0.2),
+              col = cs[(me + i + (j & 1)) % 3],
+              l = v3add(c1, e2, s * 0.44),
+              r0 = v3add(c1, e2, -s * 0.44),
+              tip = v3add(v3add(o, e1, s * 1.22), up, s * 0.42);
+            facet(o, l, r0, mixHex(col, 0xe58aa0, m.c < 2 ? 0.22 : 0));
+            facet(l, tip, r0, col);
           }
         }
       }
@@ -738,33 +716,40 @@ function buildBlossom(m) {
 }
 function buildPot(m) {
   withKit(() => {
+    const cl = [0xb8633c, 0xe9e4da, 0x4a4d50][m.c] || 0xb8633c;
+    // 받침 접시, 띠를 두른 화분, 흙
     MATR = 3;
-    lathe(
-      0,
-      0,
-      0,
-      [
-        [0.002, 0.001],
-        [0.085, 0.001],
-        [0.118, 0.17],
-        [0.13, 0.172],
-        [0.13, 0.205],
-        [0.108, 0.2],
-        [0.1, 0.18],
-        [0.002, 0.178],
-      ],
-      [0xb8633c, 0xe9e4da, 0x4a4d50][m.c] || 0xb8633c,
-      20,
-    );
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * T + hashI(m.sd, i),
-        R0 = 0.1 + 0.12 * hashI(m.sd * 3, i + 1),
-        h = 0.26 + 0.26 * hashI(m.sd * 5, i + 2),
-        q = [sin(a) * R0, 0.18 + h, cos(a) * R0];
-      MATR = 5;
-      polyTube([[0, 0.17, 0], [q[0] * 0.35, 0.18 + h * 0.6, q[2] * 0.35], q], 0.006, 0.003, 0x55703f, 5);
-      leaves(...q, 9, 0.12, m.sd * 10 + i);
-      leaves(q[0] * 0.5, 0.18 + h * 0.62, q[2] * 0.5, 6, 0.1, m.sd * 20 + i);
+    lathe(0, 0, 0, [[0.002, 0.002], [0.105, 0.002], [0.128, 0.018], [0.133, 0.019], [0.131, 0.024], [0.105, 0.01], [0.002, 0.009]], cl, 34);
+    lathe(0, 0.008, 0, [[0.002, 0], [0.082, 0], [0.087, 0.005], [0.113, 0.148], [0.114, 0.152], [0.128, 0.155], [0.131, 0.16], [0.134, 0.192], [0.131, 0.198], [0.121, 0.198], [0.116, 0.19], [0.108, 0.166], [0.002, 0.164]], cl, 40);
+    surface((a, b) => { const r = b * 0.11; return [sin(a) * r, 0.176 + 0.014 * (1 - b * b) + (noise(sin(a) * r * 60 + 5, cos(a) * r * 60 + 5) - 0.5) * 0.017 * (1 - b), cos(a) * r]; }, 26, 8, 0x3c2b20);
+    for (let i = 0; i < 9; i++) {
+      const a = hashI(i, 31) * T,
+        r = 0.03 + 0.065 * hashI(i, 32),
+        s = 0.004 + 0.005 * hashI(i, 33);
+      ball(sin(a) * r, 0.188, cos(a) * r, s, s * 0.7, s, [0xd8d2c4, 0x8d8578, 0x5a4a3c][i % 3], 8);
+    }
+    // 줄기마다 마디에서 잎자루가 나와 큰 잎이 달림. 아래 잎일수록 크고 처짐
+    for (let i = 0; i < 6; i++) {
+      const a0 = (i / 6) * T + hashI(m.sd, i) * 0.9,
+        lean = 0.05 + 0.1 * hashI(m.sd * 3, i + 1),
+        h = 0.2 + 0.3 * hashI(m.sd * 5, i + 2),
+        at = t => [sin(a0) * lean * t * t + sin(a0) * 0.025, 0.175 + h * t, cos(a0) * lean * t * t + cos(a0) * 0.025];
+      MATR = 4;
+      sweep([0, 0.25, 0.5, 0.75, 1].map(at), t => 0.0066 - 0.0036 * t, 0x55703f, 8);
+      const n = 4 + Math.round(h * 8);
+      for (let j = 0; j < n; j++) {
+        const t = 0.32 + (0.68 * (j + 0.7)) / n,
+          a = a0 + j * 2.4 + hashI(i, j) * 0.5,
+          e = lerp(0.05, 1.05, Math.pow(t, 2.2)),
+          p = at(t),
+          d = [sin(a) * cos(e), sin(e), cos(a) * cos(e)],
+          pl = lerp(0.05, 0.018, t),
+          q = v3add(v3add(p, d, pl), [0, 1, 0], 0.008),
+          l = lerp(0.15, 0.085, t) * (0.85 + 0.3 * hashI(i + 4, j));
+        MATR = 4;
+        sweep([p, q], 0.0022, 0x6a8a4a, 5);
+        blade(q, norm3(v3add(d, [0, -1, 0], 0.18)), l, l * 0.3, 0.32, [0x3f6d3a, 0x548546, 0x6a9a50][(i + j) % 3], 6, 0.28);
+      }
     }
   });
 }
@@ -833,8 +818,12 @@ for (const d of [
     small: true,
     meta: { c: 0 },
     build: buildLantern,
+    paint: (p, flat) => {
+      plainDraw(p);
+      if (!flat) paneDraw('lantern', lanternGlass);
+    },
     light: { at: [0, 0.2, 0], dir: false, warm: true, color: [1, 0.55, 0.22], power: 2.4, flicker: true },
-    glow: () => [[0, 0.16, 0, 0.42, 0.62]],
+    glow: () => [[0, 0.15, 0, 0.5, 0.95], [0, 0.15, 0, 0.17, 0.9]],
   },
   {
     id: 'lamp',
@@ -874,6 +863,15 @@ for (const d of [
     hollow: true,
     meta: { c: 0 },
     build: buildHouseWin,
+    paint: (p, flat) => {
+      plainDraw(p);
+      if (!flat)
+        paneDraw('housewin', () => {
+          const { ox, oy, ay } = HW;
+          quad([0, oy / 2, 0], [ox - 0.05, 0, 0], [0, oy / 2, 0], 0xffffff);
+          facet([-ox, oy, 0], [ox, oy, 0], [0, ay, 0], 0xffffff);
+        });
+    },
     solid: [...lineSolid(-HW.w, -0.6, 0, 0.2), ...lineSolid(0.6, HW.w, 0, 0.2)],
     light: { at: [0, 2.3, 1.9], dir: false, warm: true, color: [1, 0.68, 0.36], power: 1.3, flicker: false },
   },
@@ -1025,5 +1023,5 @@ function ride(o, list) {
   }
 }
 Props.on((k, p) => {
-  if (k === 'load' || (p && PropTypes.get(p.type).clear)) Trail.dirty = true;
+  if (k !== 'trail') Trail.dirty = true;
 });

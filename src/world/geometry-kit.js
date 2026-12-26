@@ -19,13 +19,19 @@ function mesh(a) {
   g.bufferData(g.ARRAY_BUFFER, a instanceof Float32Array ? a : new Float32Array(a), g.STATIC_DRAW);
   return [b, a.length / 9];
 }
-function draw([b, m], mode = 4, count = m) {
+// 세 번째 칸이 있으면 마감한 소품(craft.js): 점마다 4칸이 더 붙어 있음
+function draw([b, m, fine], mode = 4, count = m) {
   g.bindBuffer(g.ARRAY_BUFFER, b);
   for (let i = 0; i < 3; i++) {
     g.enableVertexAttribArray(i);
-    g.vertexAttribPointer(i, 3, g.FLOAT, false, 36, i * 12);
+    g.vertexAttribPointer(i, 3, g.FLOAT, false, fine ? 52 : 36, i * 12);
   }
+  if (fine) {
+    g.enableVertexAttribArray(3);
+    g.vertexAttribPointer(3, 4, g.FLOAT, false, 52, 36);
+  } else g.vertexAttrib4f(3, 0, 0, 0, 0);
   g.drawArrays(mode, 0, count);
+  if (fine) g.disableVertexAttribArray(3);
 }
 
 const rocks = [
@@ -194,6 +200,7 @@ function surface(fn, n, m, col) {
       }
     return;
   }
+  const g0 = A.length / 9;
   const cf = typeof col === 'function' ? col : null,
     c = cf ? null : rgb(col),
     G = [];
@@ -214,6 +221,10 @@ function surface(fn, n, m, col) {
         e = G[j + 1][i + 1];
       for (const [p, np, cc] of [a, b, d, d, b, e]) v(p, cc, K, K === 15 ? clamp((p[1] - lampLow) / 0.12) : MATR, A, np);
     }
+  if (K === 13) {
+    partsOpen();
+    Parts.g.push([g0, A.length / 9]);
+  }
 }
 let lampLow = 0;
 function facet(a, b, d, col) {
@@ -243,7 +254,13 @@ function tube(a, b, r0, r1, col, n = 12) {
   const d = sub3(b, a),
     ax = norm3(d),
     uu = norm3(cross3(ax, abs(ax[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])),
-    ww = cross3(ax, uu);
+    ww = cross3(ax, uu),
+    fine = K === 13;
+  if (fine) {
+    const o = world(XF(a)),
+      f = q => norm3(sub3(world(XF(v3add(a, q))), o));
+    partMark(o, f(ax), f(uu), f(ww));
+  }
   surface(
     (ang, t) => {
       const r = r0 + (r1 - r0) * t,
@@ -259,6 +276,18 @@ function tube(a, b, r0, r1, col, n = 12) {
     1,
     col,
   );
+  if (!fine) return;
+  // 끝이 뚫려 보이지 않게 막음
+  if (n > 5)
+    for (const [p, r] of [
+      [a, r0],
+      [b, r1],
+    ]) {
+      if (r < 0.004) continue;
+      const q = i => v3add(v3add(p, uu, cos((T * i) / n) * r), ww, sin((T * i) / n) * r);
+      for (let i = 1; i < n - 1; i++) p === a ? facet(q(0), q(i + 1), q(i), col) : facet(q(0), q(i), q(i + 1), col);
+    }
+  partMark();
 }
 function torus(x, y, z, R0, r, col, n = 24, m = 8) {
   surface(
