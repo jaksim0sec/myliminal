@@ -162,11 +162,11 @@ document.getElementById('selDel').onclick = () => {
 // 양 끝 손잡이
 // 겹치지 않게 다른 소품 밖으로 밀어냄
 function resolveOverlap(p, x, z) {
-  if (p.type === 'wall' || p.h > 0.05 || isStruct(p)) return [x, z];
+  if (p.type === 'wall' || p.h > 0.05 || isStruct(p) || PropTypes.get(p.type).hollow) return [x, z];
   const rp = PropTypes.get(p.type).radius * p.s;
   for (let it = 0; it < 3; it++)
     for (const o of Props.list) {
-      if (o === p || o.h > 0.05 || o.type === 'wall' || isStruct(o)) continue;
+      if (o === p || o.h > 0.05 || o.type === 'wall' || isStruct(o) || PropTypes.get(o.type).hollow) continue;
       const ro = PropTypes.get(o.type).radius * o.s,
         dx = x - o.x,
         dz = z - o.z,
@@ -228,8 +228,7 @@ function editMove(a, e) {
   if (!a.moved) return;
   const hit = rayGround(e.clientX, e.clientY);
   if (!hit || !hit.ok) return;
-  const [x, z] = resolveOverlap(a.prop, hit.x + a.off[0], hit.z + a.off[1]);
-  Props.update(a.prop, isStruct(a.prop) ? planSnap(a.prop, x, z) : { x, z });
+  moveProp(a.prop, hit.x + a.off[0], hit.z + a.off[1]);
 }
 function editUp(a) {
   if (a.prop._drag) {
@@ -291,8 +290,7 @@ addEventListener(
       sy = sin(yaw),
       wx = (m[0] * cy + m[1] * sy) * st,
       wz = (-m[0] * sy + m[1] * cy) * st;
-    const [x, z] = resolveOverlap(Edit.sel, Edit.sel.x + wx, Edit.sel.z + wz);
-    Props.update(Edit.sel, { x, z });
+    moveProp(Edit.sel, Edit.sel.x + wx, Edit.sel.z + wz);
   },
   { capture: true },
 );

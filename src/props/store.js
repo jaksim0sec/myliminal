@@ -90,13 +90,15 @@ const Props = {
       p.type = patch.type;
       p.meta = Object.assign({}, def.meta);
     }
-    const def = PropTypes.get(p.type);
+    const def = PropTypes.get(p.type),
+      on = def.top ? ridersOf(p) : null;
     if (patch.x !== undefined || patch.z !== undefined) [p.x, p.z] = clampZone(patch.x ?? p.x, patch.z ?? p.z);
     if (patch.h !== undefined) p.h = Math.max(0, patch.h);
     if (patch.yaw !== undefined) p.yaw = wrapA(patch.yaw);
     if (patch.s !== undefined) p.s = clamp(patch.s, def.scale[0], def.scale[1]);
     if (patch.meta) Object.assign(p.meta, patch.meta);
     propDerive(p);
+    if (on && on.length) ride(p, on);
     propTouchShadow(p);
     this._emit('update', p);
     return p;
@@ -104,8 +106,10 @@ const Props = {
   remove(uid) {
     const i = this.list.findIndex(p => p.uid === (typeof uid === 'object' ? uid.uid : uid));
     if (i < 0) return false;
-    const p = this.list[i];
+    const p = this.list[i],
+      on = PropTypes.get(p.type).top ? ridersOf(p) : [];
     this.list.splice(i, 1);
+    for (const { q } of on) this.update(q, { h: 0 });
     wallFree(p);
     propTouchShadow(p);
     this._emit('remove', p);

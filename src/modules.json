@@ -38,6 +38,8 @@
   "props/wall.js",
   "world/trail.js",
   "props/door.js",
+  "props/models-cafe.js",
+  "props/glow.js",
   "structures/build.js",
   "structures/plan.js",
   "props/history.js",

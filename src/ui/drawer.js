@@ -2,13 +2,15 @@
 //   톡 누르면 화면 가운데 빈자리에 놓임. 끌면 서랍이 내려가며 손끝을 따라오고, 아래 X에 놓으면 취소
 //   새 소품은 DRAWER 목록에 id만 추가하면 칸이 생김 (칸 그림은 실제 모델을 그대로 그림)
 const TABS = {
-  obj: ['mailbox', 'cairn', 'easel', 'radio', 'g-ruin', 'g-door', 'g-tv'],
+  obj: ['mailbox', 'g-light', 'g-cafe', 'easel', 'cairn', 'radio', 'g-door', 'g-ruin', 'g-tv'],
   build: ['hall', 'room', 'stair', 'wall', 'path'],
   ground: ['sp-meadow', 'sp-water', 'sp-cloud'],
   sky: [],
 };
 // 비슷한 것끼리 한 칸으로. 누르면 그 안의 것들이 펼쳐짐
 const GROUPS = {
+  'g-light': ['불빛', ['bulbs', 'pendant', 'lantern', 'lamp']],
+  'g-cafe': ['카페', ['greenhouse', 'housewin', 'table', 'pool', 'blossom', 'pot']],
   'g-ruin': ['유적', ['torii', 'column', 'arch']],
   'g-door': ['문', ['door', 'door-fly']],
   'g-tv': ['텔레비전', ['crt', 'crt-sphere', 'crt-console']],
@@ -18,6 +20,7 @@ const ROLE = {
   mailbox: ['letter', '쪽지', '#e5534b'],
   cairn: ['stone', '흔적', '#8d8c88'],
   easel: ['pic', '그림', '#3aa076'],
+  bulbs: ['pic', '사진', '#3aa076'],
   radio: ['note', '노래', '#7a6ff0'],
   crt: ['play', '영상', '#3f86f2'],
   'crt-sphere': ['play', '영상', '#3f86f2'],
@@ -73,6 +76,7 @@ function setSheet(o) {
 }
 function groundFree(p, x, z) {
   if (!inZone(x, z) || H(x, z) < -0.32) return false;
+  if (PropTypes.get(p.type).hollow) return true;
   const r = (PropTypes.get(p.type).span || PropTypes.get(p.type).radius) * p.s;
   if (hypot(x - X, z - Z) < r + 0.35) return false;
   if (structHit(x, z, H(x, z))) return false;
@@ -88,6 +92,7 @@ function groundFree(p, x, z) {
       o !== p &&
       o.type !== 'wall' &&
       !isStruct(o) &&
+      !PropTypes.get(o.type).hollow &&
       o.h <= 0.05 &&
       hypot(x - o.x, z - o.z) < (r + (PropTypes.get(o.type).span || PropTypes.get(o.type).radius) * o.s) * 0.92
     )
@@ -118,6 +123,18 @@ function placeNew(type) {
   editSelect(p);
   return p;
 }
+// 칸에서 손을 떼는 순간 판이 바뀌므로, 같은 터치의 click이 새로 나타난 단추(하나 더·치우기)를 누르지 않게 함
+let placedAt = -1e9;
+addEventListener(
+  'click',
+  e => {
+    if (performance.now() - placedAt < 450 && e.target.closest('#dock')) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    }
+  },
+  { capture: true },
+);
 for (const id of DRAWER) {
   const def = PropTypes.get(id),
     b = document.createElement('div');
@@ -230,14 +247,14 @@ for (const id of DRAWER) {
     addBtn.classList.toggle('hot', d.out);
     const hit = rayGround(e.clientX, e.clientY - 24);
     if (hit && hit.ok) {
-      const [x, z] = resolveOverlap(d.p, hit.x, hit.z);
-      Props.update(d.p, { x, z });
+      moveProp(d.p, hit.x, hit.z);
     }
   });
   const end = e => {
     if (!d) return;
     const q = d;
     d = null;
+    placedAt = performance.now();
     cell.down = false;
     clearTimeout(q.tm);
     document.body.classList.remove('carrying');
@@ -395,7 +412,7 @@ void main(){
  vec3 env=mix(vec3(.42,.42,.4),vec3(.78,.86,.95),n.y*.5+.5);float sp=pow(max(dot(n,h),0.),mix(140.,10.,rough))*(1.2-rough);
  vec3 F=mix(vec3(.04),C,metal);
  vec3 c=C*(1.-metal)*(env*.62+vec3(1.,.96,.9)*nl*.72)+(F+(1.-F)*pow(1.-nv,5.))*(env*(.35+.6*(1.-rough))+sp*1.3)+C*metal*.22;
- if(kr>5.5&&kr<6.5)c=C*1.35;
+ if(kr>5.5&&kr<6.5)c=C*1.35;if(kr>10.5&&kr<11.5)c=mix(C,mix(C,vec3(1.),.75)*1.3,pow(nv,1.7));if(kr>11.5&&kr<12.5)c=mix(vec3(.03,.04,.05),vec3(.62,.74,.84),pow(1.-nv,1.6));
  frag=vec4(c/(1.+max(max(c.r,max(c.g,c.b))-1.,0.)),1.);}`,
 );
 link(SP);
@@ -442,7 +459,9 @@ function cellBake(q) {
   }
   if (def.antennaH) y1 = lerp(def.height, y1, 0.45);
   rr = def.wide ? rr * 0.94 : Math.min(rr, def.radius * 1.08);
-  const hh = (y1 / 2) * cos(TL) + rr * sin(TL),
+  // 위로 길게 뻗은 줄 같은 것은 볼 만한 구간(def.frame)만 담음
+  const [f0, f1] = def.frame || [0, y1];
+  const hh = ((f1 - f0) / 2) * cos(TL) + rr * sin(TL),
     fit = Math.min(0.9 / hh, 0.9 / rr) * (def.wide ? 0.94 : 1);
   g.bindFramebuffer(g.FRAMEBUFFER, dkMS);
   g.viewport(0, 0, n, n);
@@ -457,7 +476,7 @@ function cellBake(q) {
   g.uniform1i(SU.mode, 0);
   g.uniform1f(SU.yw, q.still === undefined ? -0.42 : q.still || 0.3);
   g.uniform1f(SU.fit, fit);
-  g.uniform1f(SU.cy, y1 / 2);
+  g.uniform1f(SU.cy, (f0 + f1) / 2);
   draw(m);
   g.bindFramebuffer(g.READ_FRAMEBUFFER, dkMS);
   g.bindFramebuffer(g.DRAW_FRAMEBUFFER, dkR);

@@ -419,6 +419,27 @@ try {
     await G.run('setEdit(false)');
     await G.wait(800);
   });
+  await step('불빛·카페: 하나씩 놓이고, 스탠드는 테이블을 따라다니고, 저장해도 그대로', async () => {
+    await G.run('setEdit(true);Edit.focus=[ZONE.x,ZONE.z+3]');
+    await G.wait(2500);
+    await G.tap('#sheetTabs [data-t=obj]', 2500);
+    await G.tap('.cell[aria-label="카페 펼치기"]', 2000);
+    const n = await G.run('Props.list.length');
+    await G.tap('.cell[aria-label="긴 테이블 놓기"]', 2500);
+    assert.deepEqual(await G.run('[Props.list.length,Edit.sel.type]'), [n + 1, 'table']); // 같은 터치로 두 개가 놓이지 않음
+    await G.shot('6-table');
+    const ride = await G.run(`(()=>{const t=Edit.sel,l=Props.add('lamp',t.x+3,t.z+3);moveProp(l,t.x+.2,t.z);const a=l.h;
+      moveProp(t,t.x-.6,t.z+.3);Props.update(t,{yaw:t.yaw+1});const b=!!topUnder(l,l.x,l.z),d=JSON.stringify(Props.dump());Props.load(JSON.parse(d));
+      const same=JSON.stringify(Props.dump())===d,q=Props.list.find(p=>p.type==='lamp'),u=topUnder(q,q.x,q.z);Props.remove(u.o);return[a>.7,b,same,q.h]})()`);
+    assert.deepEqual(ride, [true, true, true, 0]);
+    // 전구 줄의 사진 이름도 서버가 치우지 않고 남겨 둠
+    await G.run(`(()=>{const k=document.createElement('canvas');k.width=k.height=40;const id=picId();picPut(id,k.toDataURL('image/jpeg'));Props.add('bulbs',ZONE.x-4,ZONE.z,{meta:{ims:[id]}});window.imId=id;setEdit(false)})()`);
+    await G.until('Net.dirty===0&&!Net.busy');
+    const w = await (await fetch(`${S.url}/api/w/${name}`)).json(),
+      id = await G.run('imId');
+    assert.equal(w.props.find(p => p.id === 'bulbs').m.ims[0], id);
+    assert.equal((await fetch(`${S.url}/api/w/${name}/p/${id}`)).status, 200);
+  });
   await step('넘겨받기 링크: 낯선 기기에 모습과 공간이 이어짐', async () => {
     const url = await G.run('bringURL()');
     const N = await device('새 브라우저', '/' + name + url.slice(url.indexOf('#')));

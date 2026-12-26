@@ -194,7 +194,7 @@ async function world(req, env, ctx, url, { name, w, ip, owner, admin }) {
       .prepare(`UPDATE worlds SET body=?,title=?,descr=?,cover=?,listed=?,at=?${face === null ? '' : ',face=?'} WHERE name=?`)
       .bind(JSON.stringify(keep), line(b.title, 30), line(b.desc, 70), cover, b.index ? 1 : 0, Date.now(), ...(face === null ? [] : [face]), name)
       .run();
-    const use = [cover, ...b.props.map(p => p && p.m && p.m.img)].filter(x => x && okId(String(x))).slice(0, 90);
+    const use = [cover, ...b.props.flatMap(p => (p && p.m ? [p.m.img, ...(Array.isArray(p.m.ims) ? p.m.ims : [])] : []))].filter(x => x && okId(String(x))).slice(0, 90);
     ctx.waitUntil(
       db
         .prepare(`DELETE FROM pics WHERE world=? AND at<? AND id NOT IN (${use.map(() => '?').join() || "''"})`)

@@ -66,7 +66,7 @@ async function makeWorld(name, nick) {
     Net.name = n;
     history.replaceState(null, '', '/' + n);
     if (Face.used) jset(FACE_NEW, 1);
-    for (const p of Props.list) if (p.meta.img) netPic(p.meta.img, picGet(p.meta.img));
+    for (const p of Props.list) for (const id of picsOf(p)) netPic(id, picGet(id));
     netPush();
   }
   if (document.activeElement) document.activeElement.blur();

@@ -69,13 +69,34 @@ function trailRedraw() {
   trailBuf.fill(0);
   for (const t of Trail.list) trailPaint(trailWorld(t), t.w, t.e);
 }
+// 물길처럼 바닥을 덮는 소품(def.clear) 밑의 풀을 눕힘. 저장된 길은 건드리지 않고 올릴 때만 덧칠함
+const trailTmp = new Uint8Array(TN * TN);
+function trailUnder() {
+  const l = Props.list.filter(p => PropTypes.get(p.type).clear);
+  if (!l.length) return trailBuf;
+  trailTmp.set(trailBuf);
+  for (const p of l) {
+    const [hw, hd] = PropTypes.get(p.type).clear.map(x => x * p.s),
+      r = hypot(hw, hd),
+      cs = cos(p.yaw),
+      sn = sin(p.yaw),
+      lim = (q, o) => clamp(Math.round((q - o) / TCELL), 1, TN - 2);
+    for (let b = lim(p.z - r, TZ); b <= lim(p.z + r, TZ); b++)
+      for (let a = lim(p.x - r, TX); a <= lim(p.x + r, TX); a++) {
+        const dx = TX + (a + 0.5) * TCELL - p.x,
+          dz = TZ + (b + 0.5) * TCELL - p.z;
+        if (abs(cs * dx - sn * dz) < hw && abs(sn * dx + cs * dz) < hd) trailTmp[b * TN + a] = 255;
+      }
+  }
+  return trailTmp;
+}
 function trailFrame() {
   if (!Trail.dirty) return;
   Trail.dirty = false;
   g.activeTexture(g.TEXTURE13);
   g.bindTexture(g.TEXTURE_2D, trailTex);
   g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
-  g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, TN, TN, g.RED, g.UNSIGNED_BYTE, trailBuf);
+  g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, TN, TN, g.RED, g.UNSIGNED_BYTE, trailUnder());
   g.pixelStorei(g.UNPACK_ALIGNMENT, 4);
   g.activeTexture(g.TEXTURE7);
 }

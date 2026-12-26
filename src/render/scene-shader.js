@@ -101,7 +101,7 @@ float charShadow(vec3 e){if(csOn<.5)return 1.;vec3 d=e-csC;vec3 q=vec3(dot(d,csX
  vec2 uv=q.xy*.5+.5,o=vec2(.0011,.0005);float z=q.z*.5+.5-.003;
  return (texture(cshadow,vec3(uv+o,z))+texture(cshadow,vec3(uv-o,z))+texture(cshadow,vec3(uv+vec2(-o.y,o.x),z))+texture(cshadow,vec3(uv-vec2(-o.y,o.x),z)))*.25;}
 vec3 lampLight(vec3 Wp,vec3 N){vec3 d=lampP-Wp;float r=length(d);float at=1./(1.+r*r*2.4)*(1.-smoothstep(4.5,9.,r));return lampC*at*max(dot(N,d/max(r,1e-3)),0.);}
-vec3 tvLight(vec3 Wp,vec3 N){vec3 s=vec3(0);for(int i=0;i<4;i++){vec3 d=tvP[i].xyz-Wp;float r=length(d)+1e-3;float at=tvP[i].w/(1.+r*r*.55)*(1.-smoothstep(6.,13.,r));float cone=tvD[i].w>.5?smoothstep(-.35,.45,dot(-d/r,tvD[i].xyz)):1.;s+=tvC[i]*at*cone*max(dot(N,d/r),0.);}return s;}
+vec3 tvLight(vec3 Wp,vec3 N){vec3 s=vec3(0);for(int i=0;i<4;i++){vec3 d=tvP[i].xyz-Wp;float r=length(d)+1e-3;float at=tvP[i].w/(1.+r*r*.55)*(1.-smoothstep(6.,13.,r));float cone=tvD[i].w>.5?smoothstep(-.35,.45,dot(-d/r,tvD[i].xyz)):1.;s+=tvC[i]*at*cone*max(dot(N,d/r),0.);}return s/(1.+.42*max(max(s.r,s.g),s.b));}
 vec3 smpte(vec2 p){int i=int(clamp(floor(p.x*7.),0.,6.));
  if(p.y>.33){vec3 c[7]=vec3[7](vec3(.75),vec3(.75,.75,0),vec3(0,.75,.75),vec3(0,.75,0),vec3(.75,0,.75),vec3(.75,0,0),vec3(0,0,.75));return c[i];}
  if(p.y>.25){vec3 c[7]=vec3[7](vec3(0,0,.75),vec3(0),vec3(.75,0,.75),vec3(0),vec3(0,.75,.75),vec3(0),vec3(.75));return c[i];}
@@ -203,7 +203,7 @@ void main(){
  if(k==13.){
   vec3 N=normalize(NRM);if(dot(N,Vd)<0.)N=-N;
   float mt=kr,rough=mt<.5?.5:mt<1.5?.3:mt<2.5?.75:mt<3.5?.9:mt<4.5?.42:mt>8.5?.5:mt>7.5?.86:.7,metal=mt<1.5?1.:0.;
-  if(mt>9.5)a=texture(picT,C.xy).rgb;
+  if(mt>9.5&&mt<10.5)a=texture(picT,C.xy).rgb;
   if(mt>7.5&&mt<9.5){float e1=n(W.xz*2.1+W.y*1.7),e2=n(vec2(W.x+W.z,W.y)*13.),e3=n(vec2(W.x-W.z,W.y*(mt>8.5?.35:1.))*47.);a*=mt>8.5?.90+.10*e1+.10*e3:.80+.17*e1+.12*e2+.13*e3;
    if(mt<8.5&&!bake&&!cbake){float st=smoothstep(.55,.9,n(vec2((W.x+W.z)*5.,W.y*.7)))*.16;a*=1.-st;N=normalize(N+.16*vec3(n(W.yz*31.)-.5,n(W.xz*31.)-.5,n(W.xy*31.)-.5));}}
   if(snowK>.01&&mt<9.5&&(mt<5.5||mt>6.5)&&!bake&&!cbake){float up=smoothstep(.52,.80,N.y+.22*(n(W.xz*7.)-.5))*snowK*(1.-roofed(W));a=mix(a,vec3(.90,.93,.985),up);metal*=1.-up;rough=mix(rough,.9,up);}
@@ -228,6 +228,16 @@ void main(){
    vec3 am=mix(ambC,skyH,.3);am=mix(vec3(dot(am,vec3(.3,.59,.11))),am,.22)*mix(1.18,1.,night);
    vec3 dif=a*(am+litC*ndl*sh*.36+vec3(.11,.13,.08)*litC*bounce*.5+lc*1.2);
    col=mix(dif,rf,.12+.5*pow(1.-nv,4.))+litC*pow(max(dot(N,H),0.),220.)*sh*.55;
+  }
+  if(mt>10.5&&mt<11.5)col=mix(a*vec3(1.12,.92,.66),mix(a,vec3(1.,.93,.78),.55)*1.55,pow(nv,2.4)); // 켜진 전구: 테두리는 유리 빛깔, 가운데는 하얗게
+  if(mt>12.5)col=a*(mix(ambC,vec3(dot(ambC,vec3(.33))),.35)*.92+litC*mix(.34,1.,sh)*(.42+.4*ndl+.22*max(dot(-Vd,sunL),0.))+lc*1.3); // 꽃잎: 그늘에서도 빛이 비쳐 들어 탁해지지 않음
+  if(mt>11.5&&mt<12.5){ // 잔잔한 검은 물. 솟는 자리에서 둥근 물결이 퍼지고 하늘과 가까운 불빛이 비침
+   vec2 q=C.xy*16.-8.,gr=(vec2(n(q*3.1+time*.31),n(q*3.7-time*.27))-.5)*.05;
+   for(int i=-1;i<2;i++){vec2 d=q-vec2(float(i)*1.8,0.);float r=length(d)+1e-3;gr+=d/r*cos(r*30.-time*5.)*exp(-r*2.1)*.17;}
+   vec3 Nw=normalize(vec3(gr.x,1.,gr.y)),Rf=reflect(-Vd,Nw);Rf.y=abs(Rf.y);
+   float fw=.07+.93*pow(1.-max(dot(Nw,Vd),0.),3.2);
+   col=vec3(.012,.015,.018)*(ambC+litC*sh)+sky(Rf)*fw*.95+litC*pow(max(dot(Rf,sunL),0.),300.)*sh;
+   for(int i=0;i<4;i++){vec3 d=tvP[i].xyz-W;float r=length(d)+1e-3;col+=tvC[i]*tvP[i].w*pow(max(dot(Rf,d/r),0.),70.)*1.5/(1.+r*.2);}
   }
   col+=selHL*(vec3(1.,.96,.88)*.6*pow(1.-nv,2.)+.04);
   a=col;

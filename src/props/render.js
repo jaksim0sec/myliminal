@@ -82,11 +82,12 @@ function uploadPropLights(t) {
   LP4.fill(0);
   LD4.fill(0);
   LC4.fill(0);
+  const dim = lerp(1, 0.3, sky(hour).day); // 낮에는 전구 빛이 햇빛에 묻힘
   near.slice(0, 4).forEach(([d, p], i) => {
     const L0 = p._L,
       sd = p._seed,
       fl = L0.flicker ? 0.88 + 0.12 * sin(t * 57 + sd * 40) * sin(t * 3.1 + sd * 9) : 1;
-    LP4.set([p._lp[0], p._lp[1], p._lp[2], L0.power * fl * p.s], i * 4);
+    LP4.set([p._lp[0], p._lp[1], p._lp[2], L0.power * fl * p.s * (L0.warm ? dim : 1)], i * 4);
     LD4.set(p._ld, i * 4);
     LC4.set(L0.color, i * 3);
   });
@@ -110,6 +111,16 @@ function propObstacles(x, z, out) {
       }
       if (p.type === 'wall') {
         if (!p._sink) wallNear(p, x, z, 1.2, (a, b) => out.push([a, b, WALL_T + 0.24]));
+        continue;
+      }
+      const def = PropTypes.get(p.type);
+      if (def.solid) {
+        const R0 = (def.span || def.radius) * p.s + 2.5;
+        if (abs(p.x - x) > R0 || abs(p.z - z) > R0) continue;
+        const cs = cos(p.yaw),
+          sn = sin(p.yaw);
+        for (const [a, b, r] of typeof def.solid === 'function' ? def.solid(p.meta) : def.solid)
+          out.push([p.x + (cs * a + sn * b) * p.s, p.z + (cs * b - sn * a) * p.s, r * p.s + 0.18]);
         continue;
       }
       if (abs(p.x - x) < 2.5 && abs(p.z - z) < 2.5) out.push([p.x, p.z, PropTypes.get(p.type).radius * p.s + 0.18]);

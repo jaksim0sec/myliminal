@@ -32,7 +32,7 @@ function picGet(id) {
 // 아무 데서도 안 쓰는 그림 치우기 (켤 때 한 번)
 function picSweep() {
   if (WORLD.guest) return;
-  const use = new Set(Props.list.map(p => p.meta.img).concat(Home.cover || ''));
+  const use = new Set(Props.list.flatMap(picsOf).concat(Home.cover || ''));
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
@@ -419,7 +419,8 @@ picIn.onchange = () => {
     url = URL.createObjectURL(f);
   im.onload = () => {
     URL.revokeObjectURL(url);
-    easelPaint(p, im, EZ_SRC.get(p.uid)?.style || 'oil');
+    if (p.type === 'bulbs') hangPhoto(p, im);
+    else easelPaint(p, im, EZ_SRC.get(p.uid)?.style || 'oil');
   };
   im.onerror = () => {
     URL.revokeObjectURL(url);
