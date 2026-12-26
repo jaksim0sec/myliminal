@@ -139,7 +139,7 @@ void craft(float mt,inout vec3 a,inout vec3 N,inout float rough){
   vec3 q2=q*34.+sd,q3=q*105.;
   float c1=n3(q2),c2=n3(q3),pit=smoothstep(.60,.80,n3(q*52.+sd+4.))*FD(52.);
   a*=.985+.03*big+.04*(c1-.5)*FD(34.)-.035*pit;
-  N=normalize(N+(vec3(c1,n3(q2+11.),n3(q2+23.))-.5)*.40*FD(34.)+(vec3(c2,n3(q3+7.),n3(q3+19.))-.5)*.50*FD(105.));
+  N=normalize(N+(vec3(c1,n3(q2+11.),n3(q2+23.))-.5)*.26*FD(34.)+(vec3(c2,n3(q3+7.),n3(q3+19.))-.5)*.16*FD(105.));
   rough=mix(.97,.25,step(.955,n3(q*430.+sd))*FD(300.));
   a=mix(a,a*vec3(.84,.91,1.02),clamp((1.-ao)*.8+pit*.12,0.,1.));return;
  }else if(mt>2.5&&mt<3.5){ // 회벽·종이·흙·고무
@@ -283,7 +283,17 @@ void main(){
    float so=clamp(pow(nv+ao,2.)-1.+ao,0.,1.);
    col=a*(1.-metal)*(en*aoC+litC*ndl*sh*mix(.72,1.,ao)+lc*1.2*mix(.6,1.,ao))+rf*F*so*mix(1.,.62,rough)+(litC*sp*sh+lc*.35)*F+a*metal*(en*.22*aoC+lc*.5);
   }
-  if(fine&&mt>3.2&&mt<3.4){float wr=max((dot(N,sunL)+.55)/1.55,0.);col+=a*vec3(.80,.92,1.08)*(litC*(wr-ndl*sh)*.20*(.45+.55*sh)+ambC*(.10+.55*night));} // 눈 속으로 스민 빛
+  if(fine&&mt>3.2&&mt<3.4){ // 눈은 그림처럼: 그늘을 검게 두지 않고 맑은 푸른색으로, 경계는 붓이 지나간 결로 번지게
+   vec3 bq=vec3(Lp.x*.94+Lp.y*.34,Lp.y*.94-Lp.x*.34,Lp.z)*vec3(9.,30.,9.);
+   float bs=n3(bq),b2=n3(bq*vec3(2.3,2.6,2.3)+5.),st=(bs*.68+b2*.32)-.5;
+   float wr=clamp((dot(N,sunL)+.42)/1.42,0.,1.)*mix(.66,1.,sh)*mix(.85,1.,ao)+st*.30+.12*N.y;
+   float s1=smoothstep(.10,.30,wr),s2=smoothstep(.30,.52,wr);
+   vec3 am=mix(vec3(dot(ambC,vec3(.3,.59,.11))),ambC,.5);
+   float lv=dot(litC,vec3(.3,.59,.11));
+   vec3 g6=mix(vec3(dot(am,vec3(.33))),am*1.05,night),lit=mix(am,g6,.6)*.62+litC*.74,mid=(mix(am,g6,.7)*.66+lv*.58)*vec3(.93,.98,1.05),shd=(mix(am,g6,.7)*.62+lv*.46)*vec3(.80,.91,1.10);
+   shd=mix(shd,shd*vec3(.88,.92,1.),smoothstep(.1,-.8,N.y));
+   col=a*(mix(mix(shd*.90,mid*.84,s1),lit*.80,s2)*(1.+st*.14)+ambC*.45*night+lc*1.1)*mix(vec3(.84,.91,1.),vec3(1.),smoothstep(.2,.75,ao))*mix(vec3(1.),vec3(.86,.96,1.18),night);
+  }
   if(mt>5.5&&mt<6.5)col=a*1.6;
   if(mt>6.5&&mt<7.5){ // 하얀 대리석: 무늬 없이 매끈, 반사는 아주 옅게
    if(!bake&&!cbake){ // 캐릭터를 가리는 앞쪽 벽은 그 둘레만 비움
@@ -326,6 +336,27 @@ void main(){
  if(k==13.){}else if(k==6.){
   vec3 alb6=a;
   vec3 N=normalize(NRM);if(dot(N,Vd)<0.)N=-N;
+  float wool=0.,dent=0.;
+  if(kr>15.){ // 털실 목도리: C는 색이 아니라 (코, 단, 끝에서 몇 단째)
+   float q6=kr-16.;vec3 yarn=vec3(floor(q6/4096.),floor(mod(q6,4096.)/64.),mod(q6,64.))/63.;
+   wool=1.;
+   // 끝자락 줄무늬. 밝은 목도리면 어두운 줄로
+   float lum=dot(yarn,vec3(.3,.59,.11)),row=C.z;
+   vec3 alt=mix(vec3(.93,.87,.74),yarn*.62,smoothstep(.62,.78,lum));
+   float band=step(1.,row)*(1.-step(4.,row))+step(6.,row)*(1.-step(8.,row));
+   a=mix(yarn,alt,band);
+   // 메리야스뜨기: 코마다 V자로 기운 실 두 가닥
+   float x6=fract(C.x)-.5,ax=abs(x6),px=max(length(fwidth(C.xy)),1e-4),near=clamp(1.25-px*1.9,0.,1.);
+   float str=1.-pow(abs(ax*4.-1.),2.2),sl=fract(C.y-ax*1.5),lp=1.-pow(abs(sl*2.-1.),2.6);
+   float h6=row<-.5?.6+.4*sin((C.x+C.y*2.)*6.2832):str*(.45+.55*lp);
+   float ply=.5+.5*sin((sl*2.+ax*9.*sign(x6))*6.2832); // 실이 꼬인 결
+   dent=(1.-h6)*near;
+   a*=mix(.95,.74+.30*h6,near)*(1.-.07*ply*clamp(1.25-px*6.,0.,1.));
+   a*=.94+.12*n(C.xy*.31+7.);
+   vec3 X1=dFdx(W),Y1=dFdy(W),r1=cross(Y1,N),r2=cross(N,X1);float dt=dot(X1,r1);
+   N=normalize(abs(dt)*N-sign(dt)*(dFdx(h6)*r1+dFdy(h6)*r2)*.0036*near);
+   alb6=a;
+  }
   float ndl=dot(N,sunL),nv=max(dot(N,Vd),0.);
   float sh=cs*sunlit*light;
   float wrap=clamp((ndl+.5)/1.5,0.,1.);wrap*=wrap;
@@ -343,7 +374,12 @@ void main(){
   vec3 lc=lampLight(W,N)+tvLight(W,N);
   a+=vec3(1.,.95,.82)*pow(1.-nv,2.4)*heroHL*.55;
   a=a*(hemi*ao+litC*wrap*sh*1.02+lc*1.1)+sss*(litC*term*.55*mix(.35,1.,sh)+lc*.35)+a*litC*back*.55+litC*spec+skyc*fr*.2*ao;
-  if(kr>.5){
+  if(wool>.5){ // 털실: 광택 없이 폭신하고 가장자리에 보풀이 빛을 머금음
+   float w6=clamp((ndl+.35)/1.35,0.,1.);
+   vec3 lift=mix(alb6,vec3(dot(alb6,vec3(.33)))+.12,.3);
+   a=alb6*(hemi*ao*(1.-.22*dent)+litC*w6*sh*1.0+lc*1.05)+alb6*alb6*litC*term*.25*sh;
+   a+=lift*pow(1.-nv,2.6)*(ambC*.55+litC*(.10+.32*sh))*ao;
+  }else if(kr>.5){
    vec3 Tg=kr<1.5?normalize(cross(N,vec3(0,1,0))+vec3(1e-4)):normalize(vec3(0,1,0)-N*N.y+vec3(1e-4));
    float th1=dot(Tg,H),aniso=pow(sqrt(max(1.-th1*th1,0.)),70.),aniso2=pow(sqrt(max(1.-pow(dot(Tg,normalize(H+N*.25)),2.),0.)),18.);
    float wv=.5+.5*sin(dot(W,vec3(37.,51.,29.))*1.3);

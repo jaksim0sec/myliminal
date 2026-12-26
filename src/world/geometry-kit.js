@@ -97,9 +97,11 @@ function npack(n) {
 }
 // 정령 전용 빠른 길. 매 장면 새로 만드는 몸이라 배열을 새로 잡지 않고 한 자리에 계속 씀
 //   점은 격자마다 한 번만 구하고, 법선은 옆 점들과의 차이로 구함
-const Body = { on: false, lx: 0, lz: 0, buf: new Float32Array(9 * 40000), n: 0, p: new Float32Array(3 * 49 * 33), q: new Float32Array(49 * 33) };
-function bodySurface(fn, n, m, col) {
+const Body = { on: false, lx: 0, lz: 0, buf: new Float32Array(9 * 40000), n: 0, p: new Float32Array(3 * 49 * 33), q: new Float32Array(49 * 33), c: new Float32Array(3 * 49 * 33) };
+// knit: fn이 [x,y,z,코,단,끝에서 거리]를 돌려줌. 색 대신 이 셋을 싣고, 색은 MATR에 담아 셰이더가 뜨개질을 그림
+function bodySurface(fn, n, m, col, knit) {
   const P = Body.p,
+    U = Body.c,
     N = Body.q,
     w = n + 1,
     ca = cos(angle),
@@ -111,7 +113,8 @@ function bodySurface(fn, n, m, col) {
   for (let j = 0; j <= m; j++)
     for (let i = 0; i <= n; i++) {
       const o = (j * w + i) * 3,
-        q = i === n ? null : fn((T * i) / n, j / m);
+        q = i === n && !knit ? null : fn((T * i) / n, j / m);
+      if (knit) for (let k = 0; k < 3; k++) U[o + k] = q[3 + k];
       if (q) {
         // 발은 땅에 두고 위로 갈수록 기울임
         const h = q[1] > 0.2 ? q[1] - 0.2 : 0;
@@ -165,9 +168,9 @@ function bodySurface(fn, n, m, col) {
     B[o++] = P[k * 3];
     B[o++] = P[k * 3 + 1];
     B[o++] = P[k * 3 + 2];
-    B[o++] = r;
-    B[o++] = gr;
-    B[o++] = b;
+    B[o++] = knit ? U[k * 3] : r;
+    B[o++] = knit ? U[k * 3 + 1] : gr;
+    B[o++] = knit ? U[k * 3 + 2] : b;
     B[o++] = K;
     B[o++] = MATR;
     B[o++] = N[k];

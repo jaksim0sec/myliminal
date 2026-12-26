@@ -40,6 +40,126 @@ function shoe(x, y, z, w, h, d, S) {
     LK.sh,
   );
 }
+// 털실 목도리: 목에 두 번 감고 뒤에서 한 번 묶어 두 가닥을 늘어뜨림. 가닥은 등을 타고 내려오고, 달리거나 뛰면 뒤로 날림
+//   y0 몸이 오르내린 만큼, S 앉은 정도
+const ST = 0.0125, // 코 하나의 너비
+  RW = 0.0105, // 단 하나의 높이
+  TAIL = new Float32Array(4 * 25);
+function scarf(t, y0, S) {
+  // 색은 MATR에 담음: 16 + 24비트 색의 윗자리들 (한 색에 6비트)
+  const cc = LK.sc;
+  MATR = 16 + (cc >> 18) * 4096 + ((cc >> 10) & 63) * 64 + ((cc >> 2) & 63);
+  const knit = (fn, n, m) => bodySurface(fn, n, m, 0, true);
+  // 목에 감은 한 바퀴. 납작한 뜨개를 접어 감아서 위아래로 도톰하고, 접힌 자리마다 눌림
+  const wrap = (R0, y, hh, th, dip, ph, slant) => {
+    const col = Math.round((hh * 4.6) / ST),
+      row = Math.round((R0 * T) / RW);
+    knit(
+      (a, v0) => {
+        const q = v0 * T,
+          c0 = cos(q),
+          s0 = sin(q),
+          fold = 0.5 + 0.5 * sin(a * 3 + ph + 0.6 * sin(a + ph)),
+          // 접힌 결: 둘레를 따라 비스듬히 흐르는 얕은 골
+          cre = 0.0055 * sin(q * 2 + a * 2 + ph) * (c0 > 0 ? 1 : 0.3),
+          rr = R0 + th * (0.8 + 0.6 * fold) * c0 * (1 - 0.22 * s0) + cre + 0.006 * sin(a * 2 + ph) + 0.003 * sin(a * 5 + ph),
+          yy = y0 + y - dip * (0.5 + 0.5 * cos(a)) + slant * sin(a + ph) + hh * (0.8 + 0.34 * fold) * s0 + 0.005 * sin(a * 4 - ph);
+        return [sin(a) * rr, yy, cos(a) * rr * 0.95 - 0.018, v0 * col, (a / T) * row, 99];
+      },
+      44,
+      14,
+    );
+  };
+  wrap(0.141, 0.492, 0.044, 0.036, 0.02, 0.4, 0.004);
+  wrap(0.13, 0.541, 0.043, 0.034, 0.008, 2.5, -0.005);
+  const go = clamp(motion * (1 - S) + Jump.k * 0.55 * (1 - S)),
+    sway = clamp(turnV * 0.35, -0.5, 0.5),
+    x0 = 0.058;
+  // 매듭: 가닥 위로 한 번 넘겨 조인 자리
+  knit(
+    (a, v0) => {
+      // 옆으로 누운 도톰한 고리. 뜨개 결도 옆으로 흐름
+      const q = PI * v0,
+        r = Math.pow(sin(q), 0.75),
+        h = 0.034 * r * (1 + 0.14 * sin(q * 2 + 0.6));
+      return [x0 + 0.008 - cos(q) * 0.05, 0.504 + y0 + cos(a) * h - 0.006 * cos(q), -0.176 + sin(a) * 0.029 * r, (a / T) * 14, v0 * 10, 99];
+    },
+    20,
+    12,
+  );
+  for (let i = 0; i < 2; i++) {
+    // 가닥의 가운데 선: 매듭에서 시작해 조금씩 방향을 틀며 내려감
+    const N = 18,
+      len = i ? 0.235 : 0.3,
+      w = 0.041,
+      hang = 0.4 - 0.06 * i, // 등을 타고 내려오는 기울기
+      dir = i ? 1 : -1;
+    let x = x0 + (i ? 0.03 : -0.006),
+      y = 0.492 + y0,
+      z = -0.168 - 0.012 * (1 - i);
+    const x00 = x;
+    for (let k = 0; k <= N; k++) {
+      const u = k / N,
+        fly = (1.28 - 0.2 * i) * go * (1 - 0.3 * u) + 0.2 * go * sin(t * 9 - u * 5 + i * 1.9) * u,
+        th = lerp(hang, 0, S * u) + fly + 0.03 * sin(t * 1.7 - u * 3 + i * 1.7) * u * (1 - go);
+      TAIL[k * 4] = x00 + dir * 0.03 * u + dir * 0.02 * u * u * (1 - go) + sway * u * u * 0.3 + 0.022 * sin(t * 6.3 - u * 4 + i) * u * go;
+      TAIL[k * 4 + 1] = y;
+      TAIL[k * 4 + 2] = z;
+      TAIL[k * 4 + 3] = th;
+      const d = len / N;
+      y -= cos(th) * d;
+      z -= sin(th) * d;
+      if (y < 0.03 + 0.008 * i) {
+        // 앉으면 끝이 땅에 닿아 뒤로 눕음
+        z -= (0.03 + 0.008 * i - y) * 0.9;
+        y = 0.03 + 0.008 * i;
+      }
+    }
+    const at = (u, s0, out) => {
+      const f = clamp(u) * N,
+        k = Math.min(N - 1, Math.floor(f)),
+        e = f - k,
+        o = k * 4,
+        g0 = j => lerp(TAIL[o + j], TAIL[o + 4 + j], e),
+        th = g0(3);
+      const over = Math.max(0, u - 1) * len;
+      return [g0(0) + s0, g0(1) - cos(th) * over + sin(th) * out, g0(2) - sin(th) * over - cos(th) * out];
+    };
+    const rows = Math.round(len / RW);
+    knit(
+      (a, v0) => {
+        // 위는 매듭에 모이고 아래로 펴짐. 가운데가 살짝 도톰한 납작한 띠
+        const sa = sin(a),
+          ca = cos(a),
+          ww = w * (0.7 + 0.3 * smooth(0, 0.35, v0)) * (v0 < 0.02 ? 0.8 : 1),
+          bx = Math.sign(sa) * Math.pow(abs(sa), 0.7) * ww,
+          bz = Math.sign(ca) * Math.pow(abs(ca), 0.6) * 0.0095 + 0.005 * sin(bx * 62 + i * 2 + v0 * 2) * (0.4 + v0),
+          p = at(v0, bx, bz);
+        p.push(bx / ST + 40.5, v0 * rows, (1 - v0) * rows);
+        return p;
+      },
+      16,
+      N,
+    );
+    // 양 끝을 막는 마지막 단과 술
+    knit((a, v0) => { const sa = sin(a), p = at(1, Math.sign(sa) * Math.pow(abs(sa), 0.7) * w * (1 - v0), cos(a) * 0.0095 * (1 - v0) + 0.005 * sin(sa * w * 62 + i * 2 + 2) * 1.4); p.push(0.5, 0.5, 0.2); return p; }, 16, 1);
+    for (let f = 0; f < 7; f++) {
+      const fx = ((f + 0.5) / 7) * 2 - 1,
+        fl = 0.036 + 0.007 * sin(f * 2.4 + i * 3),
+        bend1 = 0.006 * sin(f * 4.1 + i) + 0.004 * sin(t * 3 + f);
+      knit(
+        (a, v0) => {
+          const r = 0.0052 * (v0 < 0.01 ? 0.7 : 1 - 0.25 * v0) * (1 + 0.22 * sin(v0 * 9)) * (v0 > 0.99 ? 0.5 : 1),
+            p = at(0.995 + (v0 * fl) / len, fx * w * 0.9 + bend1 * v0 + sin(a) * r, cos(a) * r + 0.005 * sin(fx * w * 56 + i * 2 + 2) * 1.4);
+          p.push(a / PI, v0 * 7, -1);
+          return p;
+        },
+        6,
+        4,
+      );
+    }
+  }
+}
 let turnV = 0,
   lastAngle = 0;
 // 만든 몸의 정점을 돌려줌. 다음에 부르면 같은 자리에 덮어쓰므로 바로 올려서 써야 함
@@ -93,62 +213,7 @@ function spirit(t) {
     LK.d0,
   );
   surface((a, u) => [sin(a) * 0.238 * u, 0.215 + b + dn, cos(a) * 0.205 * u - 0.06], 36, 3, LK.d4);
-  if (!Look.sn) {
-    MATR = 1;
-    const wrap = (R0, y0, tilt, ph, wd, th, col) =>
-      surface(
-        (a, v) => {
-          const bunch = 0.5 + 0.5 * sin(a * 3 + ph),
-            fold = 0.006 * sin(a * 7 + ph * 2) + 0.004 * sin(a * 12 - ph),
-            cv = cos(v * T),
-            sv = sin(v * T);
-          const rr = R0 + fold + th * (1 + 0.9 * bunch) * cv * (1 + 0.25 * sin(v * T * 2 + a * 4)),
-            yy = y0 + tilt * cos(a - 0.4) + wd * (0.8 + 0.35 * bunch) * sv + 0.004 * sin(a * 5 + ph);
-          return [sin(a) * rr, yy, cos(a) * rr * 0.93 - 0.02];
-        },
-        48,
-        12,
-        col,
-      );
-    wrap(0.148, 0.5 + b + dn, 0.012, 0, 0.03, 0.024, LK.s0);
-    wrap(0.14, 0.538 + b + dn, -0.01, 2.1, 0.024, 0.02, LK.s1);
-    surface(
-      (a, v) => {
-        const r = 0.04 * (1 + 0.25 * sin(a * 4 + v * 6)),
-          p = sin(PI * v);
-        return [0.13 + sin(a) * r * p * 1.05, 0.5 + b + dn - 0.012 + (v - 0.5) * 0.07, -0.07 + cos(a) * r * p * 0.8];
-      },
-      24,
-      12,
-      LK.s2,
-    );
-    MATR = 2;
-    const mo = motion,
-      sway = clamp(turnV * 0.35, -0.5, 0.5);
-    for (let i = 0; i < 2; i++) {
-      const len = lerp(0.34, 0.5, mo) - i * 0.06,
-        side = 0.13 + i * 0.02;
-      surface(
-        (a, u) => {
-          const end = u > 0.82 ? Math.sqrt(Math.max(0, 1 - ((u - 0.82) / 0.18) ** 2)) : 1,
-            wd = (0.052 + 0.012 * u) * (0.25 + 0.75 * end),
-            th = 0.007 + 0.004 * (1 - u);
-          const back = u * len * (0.35 + 0.65 * mo),
-            drop = u * u * (0.32 - 0.12 * mo) + u * 0.06,
-            wave = 0.018 * sin(t * 2.1 - u * 3.2 + i * 1.7) * u * (0.4 + 0.6 * mo);
-          const sx = side + u * (0.05 + i * 0.03) + sway * u * u * 0.35 + wave * 0.6;
-          return [
-            sx + sin(a) * wd,
-            0.505 + b + dn - drop + cos(a) * th + wave * 0.3,
-            -0.05 - back - 0.02 * i + cos(a) * th * 0.3,
-          ];
-        },
-        10,
-        20,
-        i ? LK.s3 : LK.s4,
-      );
-    }
-  }
+  if (!Look.sn) scarf(t, b + dn, S);
   MATR = 0;
   headW = world([Body.lx * 0.66, 0.86 + b + dn, Body.lz * 0.66]);
   headYaw = angle;

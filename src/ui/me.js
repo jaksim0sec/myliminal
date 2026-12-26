@@ -106,7 +106,7 @@ function meUI() {
   for (const b of document.querySelectorAll('#meTabs div')) b.classList.toggle('on', b.dataset.t === Me.tab);
   for (const b of meGrid.children) {
     b.classList.toggle('on', b._on());
-    if (b._c) b.firstChild.style.background = hex({ dr: LK.d0, sc: LK.s0, sh: LK.sh }[b._c]);
+    if (b._c) b.firstChild.style.background = hex({ dr: LK.d0, sc: LK.sc, sh: LK.sh }[b._c]);
     if (b._c === 'sc') b.classList.toggle('gone', Look.sn);
   }
   const key = meKey(),

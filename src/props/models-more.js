@@ -611,14 +611,11 @@ function buildSnowman(m) {
     twig(snowPt(B, dir(1.42, 0.42), -0.05), norm3([0.86, 0.42 * k - 0.2 * (1 - k), 0.16]), [-0.35, 0.9, 0.1], 0.33, 0.0098, 3);
     twig(snowPt(B, dir(-1.38, 0.3), -0.05), norm3([-0.92, 0.12 * k - 0.35 * (1 - k), 0.22]), [0.12, 0.96, 0.1], 0.31, 0.0088, 8);
     snowball(H, 54);
-    const f = m.f | 0,
-      sag = (1 - k) * 0.12;
+    // 얼굴은 눈과 코뿐. 입은 두지 않음
+    const sag = (1 - k) * 0.12;
     pebble(snowPt(H, dir(-0.37, 0.18 - sag), 0.001), dir(-0.37, 0.18), 0.0182, 1, 0x2b2a2e);
     pebble(snowPt(H, dir(0.4, 0.21 - sag * 1.6), 0.001), dir(0.4, 0.21), 0.0168, 5, 0x35322f);
-    if (f !== 2) carrot(snowPt(H, dir(0.02, 0 - sag), -0.02), norm3([0.13, -0.02 - sag, 1]), f === 1 ? 0.11 : 0.142, 0.0215);
-    // 입: 0 없음, 1 잔돌, 2 코 없이 나뭇가지 하나
-    if (f === 1) for (let i = 0; i < 5; i++) { const t = i / 2 - 1, d = dir(t * 0.4 + 0.02, -0.4 + 0.14 * t * t - 0.02 * (i % 2)); pebble(snowPt(H, d, 0), d, 0.0088 + 0.0016 * hashI(i, 3), i, 0x3a3734); }
-    if (f === 2) { MATR = 9; sweep([-1, -0.35, 0.3, 1].map((t, i) => snowPt(H, dir(t * 0.27, -0.16 + 0.03 * t + (i === 2 ? 0.03 : 0)), 0.003)), t => 0.0058 * (1 - 0.35 * t), 0x5a4334, 7); }
+    carrot(snowPt(H, dir(0.02, 0 - sag), -0.02), norm3([0.13, -0.02 - sag, 1]), 0.142, 0.0215);
     // 목도리: 두 덩이가 맞닿은 목에 한 바퀴, 한쪽 끝만 앞으로 늘어짐
     const ny = B.o[1] + B.r[1] * 0.93,
       nr = H.r[0] * 0.82;
@@ -1190,8 +1187,8 @@ for (const d of [
     radius: 0.32,
     height: 0.9,
     scale: [0.6, 2.4],
-    meta: { c: 0, at: 0, f: 0 },
-    variant: m => [m.c, m.f | 0, meltOf(m)].join('|'),
+    meta: { c: 0, at: 0 },
+    variant: m => [m.c, meltOf(m)].join('|'),
     build: buildSnowman,
     init: p => p.meta.at || (p.meta.at = Date.now()),
   },
@@ -1242,7 +1239,6 @@ for (const d of [
     classwin: [sw('c', [0xf4efe2, 0xf2dc9a, 0xbcd3dc])],
     snowman: [
       { type: 'act', icon: 'snow', label: '다시 뭉치기', show: p => meltOf(p.meta) > 0, fn: p => (Props.update(p, { meta: { at: Date.now() } }), buildChips()) },
-      { type: 'act', icon: 'smiley', label: '얼굴', show: p => meltOf(p.meta) < 6, fn: p => Props.update(p, { meta: { f: ((p.meta.f | 0) + 1) % 3 } }) },
       sw('c', SNOW_C.map(q => q[0])),
     ],
     camper: [sw('c', CAMP.map(q => q[1]))],

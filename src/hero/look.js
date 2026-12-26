@@ -25,19 +25,14 @@ function lookLK(L) {
       t = c01(to);
     return a.reduce((s, x, i) => (s << 8) | clamp(Math.round(255 * Math.min(1, (t[i] * x) / Math.max(b[i], 0.02))), 0, 255), 0);
   };
-  const D = 0xffefc5,
-    S = 0xd92318;
+  const D = 0xffefc5;
   return {
     d0: rel(D, D, L.dr),
     d1: rel(0xffedbf, D, L.dr),
     d2: rel(0xf8e2b0, D, L.dr),
     d3: rel(0xc9b48a, D, L.dr),
     d4: rel(0xf3e0b4, D, L.dr),
-    s0: rel(S, S, L.sc),
-    s1: L.sc === null ? 0xe12a1c : L.sc,
-    s2: L.sc === null ? 0xd2221a : rel(0xd0d0d0, 0xdcdcdc, L.sc),
-    s3: L.sc === null ? 0xc01d13 : rel(0xc0c0c0, 0xdcdcdc, L.sc),
-    s4: L.sc === null ? 0xe0281b : L.sc,
+    sc: L.sc === null ? 0xc8372b : L.sc,
     sh: L.sh === null ? 0x994523 : L.sh,
   };
 }
