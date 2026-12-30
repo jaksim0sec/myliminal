@@ -72,8 +72,10 @@ function update(dt) {
   if (!UI.editMode && !panelOpen && !Cam.on && (Space.inP || Space.ground !== 'meadow') && performance.now() - lastCam > 2200)
     targetTilt = lerp(targetTilt, restTilt(IDLE_TILT), 1 - Math.exp(-dt * 1.3));
   let ease = 1 - Math.exp(-15 * dt);
-  yaw = lerp(yaw, targetYaw, ease);
-  tilt = lerp(tilt, targetTilt, ease);
+  if (!hd) {
+    yaw = lerp(yaw, targetYaw, ease);
+    tilt = lerp(tilt, targetTilt, ease);
+  }
   [x, z] = [x * cos(yaw) + z * sin(yaw), z * cos(yaw) - x * sin(yaw)];
   runK = lerp(runK, keys.shift && m > 0.04 ? 1 : 0, 1 - Math.exp(-dt * 6));
   let speed = (3.03 * (1 + 0.95 * runK)) / Math.max(m, 1),
@@ -117,43 +119,46 @@ function update(dt) {
   sitTarget = (idleT > 0.7 && waterDir !== null) || (idleT > 7 && Space.ground !== 'water') || manualSit ? 1 : 0;
   sit = lerp(sit, sitTarget, 1 - Math.exp(-dt * (sitTarget ? 2.6 : 5)));
   if (sitTarget && waterDir !== null) angle += wrapA(waterDir - angle) * (1 - Math.exp(-dt * 3));
-  let lag = 1 - Math.exp(-dt * 5.5);
-  let low = 1 - smooth(0.02, 0.83, tilt),
-    follow = 0.31 * (1 - low);
-  const ef = UI.editMode && Edit.focus,
-    fl = ef ? 1 - Math.exp(-dt * 14) : lag;
-  cx = lerp(cx, ef ? ef[0] : X + vx * 0.106 - sin(yaw) * follow, fl);
-  cz = lerp(cz, ef ? ef[1] : Z + vz * 0.106 - cos(yaw) * follow, fl);
-  cy = lerp(
-    cy,
-    floorAt(ef ? ef[0] : X, ef ? ef[1] : Z) +
-      0.54 +
-      Math.min(0.92, range * 0.164) * low * (panelOpen ? 0 : 1) +
-      (panelOpen ? Me.up - (Me.shift * range) / FOC : 0),
-    1 - Math.exp(-dt * 8),
-  );
-  const meF = rangeF;
-  rangeF = lerp(
-    rangeF,
-    Math.max(lerp(2.35, 1.7, Space.inK), ((14.85 - low * 10.12 + 0.28 * motion) / zoom) * lerp(1, 0.92, Space.inK)),
-    lag,
-  );
-  if (panelOpen) rangeF = lerp(meF, clamp(Me.range / zoom, 2, 9), lag);
-  range = rangeF;
-  let climb = tilt;
-  if (!panelOpen)
-    for (let i = 1; i <= 8; i++) {
-      let r = (range * i) / 8;
-      let floor = Math.max(-0.46, H(cx + sin(yaw) * r * cos(tilt), cz + cos(yaw) * r * cos(tilt)));
-      climb = Math.max(climb, Math.asin(clamp((floor + 0.26 - cy) / r, -1, 0.98)));
-    }
-  look = climb;
-  cameraY = cy;
-  if (!UI.editMode) {
-    const m = structRay([cx, cy, cz], [sin(yaw) * cos(look), sin(look), cos(yaw) * cos(look)], rangeF + 0.1);
-    camK = m < camK ? m : lerp(camK, m + 0.1, 1 - Math.exp(-dt * 3.5));
-    range = Math.max(0.8, Math.min(rangeF, camK));
-  } else camK = 99;
+  // Keep the view stationary while dragging a structure resize handle.
+  if (!hd) {
+    let lag = 1 - Math.exp(-dt * 5.5);
+    let low = 1 - smooth(0.02, 0.83, tilt),
+      follow = 0.31 * (1 - low);
+    const ef = UI.editMode && Edit.focus,
+      fl = ef ? 1 - Math.exp(-dt * 14) : lag;
+    cx = lerp(cx, ef ? ef[0] : X + vx * 0.106 - sin(yaw) * follow, fl);
+    cz = lerp(cz, ef ? ef[1] : Z + vz * 0.106 - cos(yaw) * follow, fl);
+    cy = lerp(
+      cy,
+      floorAt(ef ? ef[0] : X, ef ? ef[1] : Z) +
+        0.54 +
+        Math.min(0.92, range * 0.164) * low * (panelOpen ? 0 : 1) +
+        (panelOpen ? Me.up - (Me.shift * range) / FOC : 0),
+      1 - Math.exp(-dt * 8),
+    );
+    const meF = rangeF;
+    rangeF = lerp(
+      rangeF,
+      Math.max(lerp(2.35, 1.7, Space.inK), ((14.85 - low * 10.12 + 0.28 * motion) / zoom) * lerp(1, 0.92, Space.inK)),
+      lag,
+    );
+    if (panelOpen) rangeF = lerp(meF, clamp(Me.range / zoom, 2, 9), lag);
+    range = rangeF;
+    let climb = tilt;
+    if (!panelOpen)
+      for (let i = 1; i <= 8; i++) {
+        let r = (range * i) / 8;
+        let floor = Math.max(-0.46, H(cx + sin(yaw) * r * cos(tilt), cz + cos(yaw) * r * cos(tilt)));
+        climb = Math.max(climb, Math.asin(clamp((floor + 0.26 - cy) / r, -1, 0.98)));
+      }
+    look = climb;
+    cameraY = cy;
+    if (!UI.editMode) {
+      const m = structRay([cx, cy, cz], [sin(yaw) * cos(look), sin(look), cos(yaw) * cos(look)], rangeF + 0.1);
+      camK = m < camK ? m : lerp(camK, m + 0.1, 1 - Math.exp(-dt * 3.5));
+      range = Math.max(0.8, Math.min(rangeF, camK));
+    } else camK = 99;
+  }
   if (todTarget === null) hour = (hour + dt * flowRate) % 24;
   else {
     let d = todTarget - hour;

@@ -14,13 +14,14 @@ function project(p) {
 }
 // 화면 좌표 → 지면 위 점 (소품 드래그 배치용). ok=false면 물 속
 // 화면 좌표 → 카메라에서 나가는 월드 광선
-function camRay(px, py) {
-  const r = c.getBoundingClientRect(),
+const rayView = () => ({ rect: c.getBoundingClientRect(), foc: FOC, yaw, look, cx, cz, range, cameraY });
+function camRay(px, py, view = rayView()) {
+  const { rect: r, foc, yaw, look, cx, cz, range, cameraY } = view,
     asp = r.width / r.height,
     nx = ((px - r.left) / r.width) * 2 - 1,
     ny = 1 - ((py - r.top) / r.height) * 2;
-  const ex = (nx * asp) / FOC,
-    ey = ny / FOC,
+  const ex = (nx * asp) / foc,
+    ey = ny / foc,
     ez = -1,
     cyw = cos(yaw),
     syw = sin(yaw),

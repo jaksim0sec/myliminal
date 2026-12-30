@@ -19,7 +19,7 @@ function planFrame(dt) {
     if (w) {
       B3.back = [targetTilt, zoom];
       targetTilt = Math.max(targetTilt, PLAN_TILT);
-      if (Edit.sel && isStruct(Edit.sel)) planFit(Edit.sel);
+      if (Edit.sel && isStruct(Edit.sel)) planFit(Edit.sel, false);
       else planAll();
     } else if (UI.editMode) {
       // 짓기 전에 보던 각도로
@@ -51,25 +51,25 @@ const outW = p => {
 };
 const structSize = p => `폭 ${m1(structGeo(p).hw * 2)}m · ${p.meta.inf ? '끝없음' : '길이 ' + m1(p._hl * 2) + 'm'}`;
 // 화면의 빈 자리(위 단추 아래 ~ 아래 판 위) 한가운데에 [가로, 세로] 미터가 다 들어오게 맞춤
-function planView(x, z, ex, ey) {
+function planView(x, z, ex, ey, fitZoom = true) {
   const H1 = innerHeight,
     top = 74,
     bot = H1 - deckTop(),
     vis = Math.max(0.3, (H1 - top - bot) / H1),
     asp = innerWidth / H1,
-    rg = clamp(Math.max(((ex / 2) * FOC) / asp, ((ey / 2) * FOC) / vis), 13, 54);
-  zoom = 14.85 / rg;
+    rg = fitZoom ? clamp(Math.max(((ex / 2) * FOC) / asp, ((ey / 2) * FOC) / vis), 13, 54) : 14.85 / zoom;
+  if (fitZoom) zoom = 14.85 / rg;
   const px = (bot - top) / 2,
     k = (2 * rg) / (FOC * H1) / sin(PLAN_TILT);
   B3.fit = [x + sin(yaw) * px * k, z + cos(yaw) * px * k];
 }
-function planFit(p) {
+function planFit(p, fitZoom = true) {
   const a = p.yaw - yaw,
     L = (p.meta.inf ? 26 : p._hl * 2) + 4,
     W = outW(p) * 2 + 2.6,
     s = abs(sin(a)),
     c0 = abs(cos(a));
-  planView(p.x, p.z, s * L + c0 * W, c0 * L + s * W);
+  planView(p.x, p.z, s * L + c0 * W, c0 * L + s * W, fitZoom);
 }
 function planAll() {
   const a = structs();
@@ -240,7 +240,7 @@ function placeStruct(id, at) {
     navigator.vibrate && navigator.vibrate(12);
   } catch (_) {}
   editSelect(p);
-  planFit(p);
+  planFit(p, false);
   hintOnce('plan', '끌어서 옮기고, 흰 손잡이로 크기를 바꿔요');
   return p;
 }
@@ -291,7 +291,7 @@ document.getElementById('dkTurn').onclick = () => {
   propTouchShadow(p);
   Space.dirty = true;
   Hist.commit();
-  if (isStruct(p)) planFit(p);
+  if (isStruct(p)) planFit(p, false);
 };
 // ---------- 손잡이 네 개: 앞뒤 = 길이, 양옆 = 폭. 반대쪽은 제자리 ----------
 const hdC = document.getElementById('hdC'),
@@ -303,62 +303,82 @@ const hdC = document.getElementById('hdC'),
     [hdD, -1, 0],
   ];
 let hd = null;
+// Use the camera and horizontal handle plane at pointerdown, not a moving
+// terrain intersection. The initial grab offset is preserved at every angle.
+function resizeHit(e, view, y) {
+  const { o, d } = camRay(e.clientX, e.clientY, view);
+  if (abs(d[1]) < 1e-5) return null;
+  const t = (y - o[1]) / d[1];
+  const x = o[0] + d[0] * t,
+    z = o[2] + d[2] * t;
+  return t > 0 && Number.isFinite(x) && Number.isFinite(z) ? [x, z] : null;
+}
 for (const [el, sx, sz] of HDS) {
   el.addEventListener('pointerdown', e => {
     const p = Edit.sel;
-    if (!p || !isStruct(p)) return;
+    if (!p || !isStruct(p) || hd || p._rise || p.meta.inf || e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
+    const G = structGeo(p),
+      view = rayView(),
+      y = p.y + (sz < 0 && p.type === 'stair' ? G.rise * p.meta.n : 0) + 0.3,
+      hit = resizeHit(e, view, y);
+    if (!hit) return;
     Hist.commit();
     B3.fit = null;
-    hd = { el, p, o: { x: p.x, z: p.z, yaw: p.yaw }, L: p._hl, W: structGeo(p).hw };
+    const o = { x: p.x, z: p.z, yaw: p.yaw };
+    hd = { el, p, o, pointer: e.pointerId, view, y, start: toLocal(o, ...hit), L: p._hl, W: G.hw, n: p.meta.n, per: G.per };
     p._drag = true;
     try {
       el.setPointerCapture(e.pointerId);
     } catch (_) {}
   });
   el.addEventListener('pointermove', e => {
-    if (!hd || hd.el !== el) return;
+    if (!hd || hd.el !== el || hd.pointer !== e.pointerId) return;
     const p = hd.p,
-      hit = rayGround(e.clientX, e.clientY);
+      hit = resizeHit(e, hd.view, hd.y);
     if (!hit) return;
-    const [a, b] = toLocal(hd.o, hit.x, hit.z);
+    const [a, b] = toLocal(hd.o, ...hit),
+      da = (a - hd.start[0]) * sx,
+      db = (b - hd.start[1]) * sz;
+    if (!Number.isFinite(da) || !Number.isFinite(db)) return;
+    let q, m;
     if (sx) {
       const r = { hall: [1.5, 4.5], room: [1.5, 5.5], stair: [1.25, 4.5] }[p.type],
-        w = clamp(Math.round((a * sx - 0.7 + hd.W) * 2) / 4, ...r);
-      if (w !== p.meta.w) {
-        const q = toWorld(hd.o, (w - hd.W) * sx, 0);
-        Props.update(p, { x: q[0], z: q[1], meta: { w } });
-      }
+        w = clamp(hd.W + Math.round(da * 2) / 4, Math.min(r[0], hd.W), Math.max(r[1], hd.W));
+      if (w === p.meta.w) return;
+      q = toWorld(hd.o, (w - hd.W) * sx, 0);
+      m = { w };
     } else {
-      const t = b * sz + hd.L - 0.8,
-        m = {};
       let L;
       if (p.type === 'room') {
-        L = clamp(Math.round(t), 4, 18);
-        m.l = L;
+        L = clamp(hd.L * 2 + Math.round(db), 4, 18);
+        m = { l: L };
+        if (L === p.meta.l) return;
       } else {
-        const per = structGeo(p).per;
-        m.n = clamp(Math.round(t / per), 1, p.type === 'stair' ? 5 : 8);
-        L = m.n * per;
+        const n = clamp(hd.n + Math.round(db / hd.per), 1, p.type === 'stair' ? 5 : 8);
+        if (n === p.meta.n) return;
+        L = n * hd.per;
+        m = { n };
       }
-      if (m.l === p.meta.l && m.n === p.meta.n) return;
-      const q = toWorld(hd.o, 0, (-hd.L + L / 2) * sz);
-      Props.update(p, { x: q[0], z: q[1], meta: m });
+      q = toWorld(hd.o, 0, (-hd.L + L / 2) * sz);
     }
+    // Clamping just the center would move the supposedly fixed opposite edge.
+    if (!q.every(Number.isFinite) || !Object.values(m).every(Number.isFinite) || !inZone(...q)) return;
+    Props.update(p, { x: q[0], z: q[1], meta: m });
   });
-  const up = () => {
-    if (!hd || hd.el !== el) return;
+  const up = e => {
+    if (!hd || hd.el !== el || hd.pointer !== e.pointerId) return;
     const p = hd.p;
     hd = null;
     p._drag = false;
     Space.dirty = true;
     propTouchShadow(p);
     Hist.commit();
-    planFit(p);
   };
   el.addEventListener('pointerup', up);
   el.addEventListener('pointercancel', up);
+  el.addEventListener('lostpointercapture', up);
 }
 function handleFrame(p) {
   const on = !!p && UI.editMode && isStruct(p) && !p._sink && !p.meta.inf;
