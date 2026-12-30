@@ -59,6 +59,11 @@ const Props = {
   add(type, x, z, o = {}) {
     const def = PropTypes.get(type);
     if (!def) throw Error('알 수 없는 소품: ' + type);
+    if (isStruct({ type })) {
+      // Old NaNs were serialized as null. Recover invalid dimensions from defaults.
+      x = Number.isFinite(x) ? x : ZONE.x;
+      z = Number.isFinite(z) ? z : ZONE.z;
+    }
     [x, z] = clampZone(x, z);
     const p = {
       uid: ++this._uid,
@@ -72,6 +77,12 @@ const Props = {
       wild: false,
       _seed: hashI(this._uid * 7 + 3, 991),
     };
+    if (isStruct(p)) {
+      for (const k of ['w', 'h', 'l', 'n']) {
+        if (k in def.meta && (!Number.isFinite(p.meta[k]) || p.meta[k] <= 0)) p.meta[k] = def.meta[k];
+      }
+      if (!Number.isFinite(p.yaw)) p.yaw = 0;
+    }
     p.s = clamp(o.s ?? 1, def.scale[0], def.scale[1]);
     if (def.init) def.init(p);
     propDerive(p);
@@ -84,6 +95,11 @@ const Props = {
   update(uid, patch) {
     const p = typeof uid === 'object' ? uid : this.get(uid);
     if (!p || p.wild) return null;
+    if (isStruct(p)) {
+      for (const k of ['x', 'z', 'yaw', 's', 'h']) if (k in patch && !Number.isFinite(patch[k])) return p;
+      for (const k of ['w', 'h', 'l', 'n'])
+        if (patch.meta && k in patch.meta && (!Number.isFinite(patch.meta[k]) || patch.meta[k] <= 0)) return p;
+    }
     propTouchShadow(p);
     if (patch.type && patch.type !== p.type) {
       const def = PropTypes.get(patch.type);

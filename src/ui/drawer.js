@@ -167,7 +167,6 @@ function placeNew(type) {
   oneClear(p);
   Hist.commit();
   editSelect(p);
-  if (def.radius > 1.5) zoom = Math.min(zoom, 0.8); // 큰 것은 다 보이게 살짝 물러남
   return p;
 }
 // 끄는 손끝이 지평선 가까이 가도 보던 곳에서 너무 멀어지지 않게

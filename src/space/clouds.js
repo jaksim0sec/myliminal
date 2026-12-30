@@ -347,7 +347,7 @@ function spaceUpdate(dt) {
   Space.cut = UI.editMode ? lerp(Space.cut, 1.35, 1 - Math.exp(-dt * 7)) : Space.cut > 12 ? 50 : Space.cut + dt * 9;
   bigK = lerp(bigK, Clouds.ready ? 1 : 0, e * 0.5);
   moonK = lerp(moonK, Space.moon, e);
-  FOC = lerp(2.67, 1.72, Space.inK * Space.inK * (3 - 2 * Space.inK));
+  if (!hd) FOC = lerp(2.67, 1.72, Space.inK * Space.inK * (3 - 2 * Space.inK));
   const f = floorAt(X, Z);
   if (!jumpStep(f, dt)) HY = abs(f - HY) > 1.2 ? f : lerp(HY, f, 1 - Math.exp(-dt * 17));
 }
