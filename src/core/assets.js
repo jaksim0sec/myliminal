@@ -19,3 +19,6 @@ const bitmap = b =>
   createImageBitmap(new Blob([b], { type: 'image/webp' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
 // { 쓰는 이름: 'icons 폴더의 파일 이름' } → { 쓰는 이름: '<svg…>' }
 const iconSet = map => Object.fromEntries(Object.entries(map).map(([k, n]) => [k, ICONS[n]]));
+
+// Overlap the base avatar request with world and shader initialization.
+const headPartsReady=assetJson('head/parts.json').catch(()=>null);

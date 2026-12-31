@@ -120,13 +120,14 @@ function update(dt) {
   let lag = 1 - Math.exp(-dt * 5.5);
   let low = 1 - smooth(0.02, 0.83, tilt),
     follow = 0.31 * (1 - low);
-  const ef = UI.editMode && Edit.focus,
+  const railCam=typeof WishUI!=='undefined'&&Sheets.id==='wishSheet'&&WishUI.p;
+  const ef = railCam?[railCam.x,railCam.z]:UI.editMode&&Edit.focus,
     fl = ef ? 1 - Math.exp(-dt * 14) : lag;
   cx = lerp(cx, ef ? ef[0] : X + vx * 0.106 - sin(yaw) * follow, fl);
   cz = lerp(cz, ef ? ef[1] : Z + vz * 0.106 - cos(yaw) * follow, fl);
   cy = lerp(
     cy,
-    floorAt(ef ? ef[0] : X, ef ? ef[1] : Z) +
+    railCam ? railCam.y-.49*railCam.s : floorAt(ef ? ef[0] : X, ef ? ef[1] : Z) +
       0.54 +
       Math.min(0.92, range * 0.164) * low * (panelOpen ? 0 : 1) +
       (panelOpen ? Me.up - (Me.shift * range) / FOC : 0),
@@ -139,9 +140,10 @@ function update(dt) {
     lag,
   );
   if (panelOpen) rangeF = lerp(meF, clamp(Me.range / zoom, 2, 9), lag);
+  if(railCam)rangeF=lerp(meF,6.5*railCam.s,lag);
   range = rangeF;
   let climb = tilt;
-  if (!panelOpen)
+  if (!panelOpen && !railCam)
     for (let i = 1; i <= 8; i++) {
       let r = (range * i) / 8;
       let floor = Math.max(-0.46, H(cx + sin(yaw) * r * cos(tilt), cz + cos(yaw) * r * cos(tilt)));
@@ -149,7 +151,7 @@ function update(dt) {
     }
   look = climb;
   cameraY = cy;
-  if (!UI.editMode) {
+  if (!UI.editMode && !railCam) {
     const m = structRay([cx, cy, cz], [sin(yaw) * cos(look), sin(look), cos(yaw) * cos(look)], rangeF + 0.1);
     camK = m < camK ? m : lerp(camK, m + 0.1, 1 - Math.exp(-dt * 3.5));
     range = Math.max(0.8, Math.min(rangeF, camK));

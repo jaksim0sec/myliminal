@@ -55,6 +55,9 @@ function groundColor(x, z, y, gx, gz) {
     d = edge(x, z),
     s = hypot(gx, gz);
   let c = rgb(f > 0.63 ? 0xa8ce4b : f > 0.43 ? 0x83bf4a : 0x66ad50, 0.94);
+  if(TerrainTheme.id==='garden') c=mix3(c,rgb(0x819657),.62);
+  if(TerrainTheme.id==='plaza') c=mix3(c,rgb(0x879b69),.58);
+  if(TerrainTheme.id==='winter') c=mix3(c,rgb(0xd0dad7),.86);
   c = mix3(c, [0.6, 0.72, 0.44], smooth(3.5, 10, y) * 0.42);
   let rock = smooth(0.78, 1.55, s + 0.3 * (noise(x * 0.7, z * 0.7) - 0.5));
   if (rock > 0) c = mix3(c, rgb(noise(x * 0.3, z * 0.9) > 0.5 ? 0x9c8a66 : 0x84775d), rock * 0.86);

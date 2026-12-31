@@ -321,8 +321,9 @@ for (const [el, sx, sz] of HDS) {
     if (!hd || hd.el !== el) return;
     const p = hd.p,
       hit = rayGround(e.clientX, e.clientY);
-    if (!hit) return;
+    if (!hit || !Number.isFinite(hit.x) || !Number.isFinite(hit.z)) return;
     const [a, b] = toLocal(hd.o, hit.x, hit.z);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return;
     if (sx) {
       const r = { hall: [1.5, 4.5], room: [1.5, 5.5], stair: [1.25, 4.5] }[p.type],
         w = clamp(Math.round((a * sx - 0.7 + hd.W) * 2) / 4, ...r);

@@ -41,7 +41,9 @@ export default {
       env.DB.prepare('DELETE FROM hits WHERE until<?').bind(s),
       env.DB.prepare('DELETE FROM here WHERE until<?').bind(now),
       env.DB.prepare('DELETE FROM pics WHERE world NOT IN (SELECT name FROM worlds)'),
-      env.DB.prepare('DELETE FROM worlds WHERE at=0 AND made<?').bind(now - 7 * 864e5), // 만들기만 하고 한 번도 저장 안 된 주소
+      env.DB.prepare('DELETE FROM worlds WHERE at=0 AND made<?').bind(now - 7 * 864e5),
+      env.DB.prepare("DELETE FROM wish_locks WHERE world<>'@main' AND world NOT IN (SELECT name FROM worlds)"),
+      env.DB.prepare('DELETE FROM wish_reports WHERE lock_id NOT IN (SELECT id FROM wish_locks)'), // 만들기만 하고 한 번도 저장 안 된 주소
     ]);
   },
 };

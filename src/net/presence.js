@@ -12,7 +12,7 @@ const Here = {
     n: 0,
   },
   eyes = document.getElementById('eyes');
-const hereOn = () => Net.on && (Net.name || Home.name) && !Net.missing;
+const hereOn = () => !WORLD.official && Net.on && (Net.name || Home.name) && !Net.missing;
 async function herePing() {
   try {
     const r = await api('POST', wpath() + '/here', { id: Here.id });

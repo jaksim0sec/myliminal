@@ -72,7 +72,7 @@ function floorAt(x, z) {
   return structTop(x, z, HY, landAt(x, z));
 }
 function* plantJob(tile) {
-  seed = Math.imul(tile.i, 35671) ^ Math.imul(tile.j, 104729) ^ 61;
+  seed = Math.imul(tile.i, 35671) ^ Math.imul(tile.j, 104729) ^ 61 ^ (TerrainTheme.id==="meadow" ? 0 : TerrainTheme.seed);
   const hgr = tile.hg,
     W = tile.W,
     st = tile.st,
@@ -138,7 +138,8 @@ function* plantJob(tile) {
       f = soil(x, z),
       h = (0.14 + 0.27 * R()) * smooth(-0.39, 0.54, d) * (0.7 + 0.53 * f) * (1 - 0.4 * smooth(0.8, 1.5, s));
     let tint = f > 0.63 ? 0xd5e974 : f > 0.43 ? 0xb7e570 : 0x85de70;
-    let base = rgb(0x508d3c, 0.94),
+    if(TerrainTheme.id==="winter") tint=0xc7d1c8;
+    let base = rgb(TerrainTheme.id==="winter"?0x879b8e:0x508d3c, 0.94),
       lean = 0.12 * sin(x * 2 + z) + 0.06;
     for (let j = 0; j < 3; j++) {
       let uu = x + (j - 1) * 0.047,
@@ -248,20 +249,17 @@ function stream(initial) {
     budget = Perf.lv > 1 ? 1.8 : 3;
   let built = 0;
   for (let [d, i, j, lod] of build) {
+    // Keep the first frame continuous: a 7×7 coarse ring, high detail beside spawn.
+    // Remaining tiles stream with the existing time budget, including distant upgrades.
+    if (initial && d > 36) break;
     if (!initial && built && (built >= 4 || performance.now() - start > budget)) break;
     let old = tiles.get(i + ',' + j);
     if (old) freeTile(old);
-    landscape(i, j, lod);
+    landscape(i, j, initial && d>16 ? 0 : lod);
     built++;
   }
   todo.sort((p, q) => p[0] - q[0]);
-  if (initial) {
-    for (let [d, t] of todo) {
-      const it = plantJob(t);
-      while (!it.next().done);
-    }
-    return;
-  }
+  if(initial) return;
   if (job && job.t.plants) job = null;
   if (!job && todo.length) job = { t: todo[0][1], it: plantJob(todo[0][1]) };
   while (job && performance.now() - start < budget * 1.5) if (job.it.next().done) job = null;

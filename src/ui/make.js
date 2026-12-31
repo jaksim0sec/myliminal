@@ -71,6 +71,7 @@ mEl('Nick')._key = e => {
 // 새 공간 만들기. 됐으면 null, 안 됐으면 보여 줄 말
 async function makeWorld(name, nick) {
   const n = cleanName(name);
+  if(WORLD.themePending)return '먼저 시작 테마를 골라 주세요';
   if (n.length < 2) return '주소를 알파벳이나 숫자로 두 글자 이상 써 주세요';
   if (NAME_NO.has(n)) return '쓸 수 없는 주소예요';
   if (Net.on && !agreed) return '나이와 처리방침에 동의해 주세요';

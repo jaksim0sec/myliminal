@@ -21,18 +21,20 @@ export async function page(req, env, url) {
   try {
     name = decodeURIComponent(url.pathname.slice(1).split('/')[0]).toLowerCase();
   } catch {}
+  const official=url.pathname==='/world/main';
+  if(official) name='@main';
   const row =
-    name && okName(name)
+    !official && name && okName(name)
       ? await env.DB.prepare('SELECT name,title,descr,cover,listed,at,body FROM worlds WHERE name=?').bind(name).first()
       : null;
   const app = env.APP_NAME || '내 공간',
-    self = url.origin + '/' + encodeURIComponent(name);
-  const title = row ? row.title || row.name : app + ' | 나만의 3D 공간 꾸미기';
-  const desc = row
+    self = url.origin + (official ? '/world/main' : '/'+encodeURIComponent(name));
+  const title = official?'새해의 언덕 · MyLiminal':row ? row.title || row.name : app + ' | 나만의 3D 공간 꾸미기';
+  const desc = official?'새해 소원을 자물쇠에 담아 걸어요. 우리 모두의 공간.':row
     ? row.descr || '들어와서 천천히 둘러보세요'
     : '사진과 좋아하는 노래로 나만의 3D 들판을 꾸며 보세요. 친구에게 링크를 보내고 공간에서 편지를 받아 보세요.';
   const img = row && row.cover ? `${url.origin}/og/${encodeURIComponent(name)}.jpg?v=${esc(row.cover)}` : url.origin + '/og.jpg';
-  const index = row ? !!row.listed : !name,
+  const index = official || (row ? !!row.listed : !name),
     link = name ? self : url.origin + '/';
   const ld = index
     ? `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': row ? 'CreativeWork' : 'WebApplication', inLanguage: 'ko', ...(row ? {} : { applicationCategory: 'EntertainmentApplication', operatingSystem: 'Web' }), name: title, description: desc, url: link, image: img, dateModified: row ? new Date(row.at).toISOString() : undefined }).replace(/</g, '\\u003c')}</script>`
@@ -48,10 +50,10 @@ export async function page(req, env, url) {
   const body = swap(
     swap(src, 'META', meta+'<link rel="preload" as="image" href="'+opening+'"><style>#load{--opening:url("'+opening+'")}</style>'),
     'LOAD',
-    `<b ${!name?'data-root ':''}data-h="${row ? daypart(row.body) : ''}">${row ? esc(title) : name ? '' : esc(app)}</b>`,
+    `<b ${!name?'data-root ':''}data-h="${row ? daypart(row.body) : ''}">${official||row ? esc(title) : name ? '' : esc(app)}</b>`,
   );
   return new Response(body, {
-    status: name && !row ? 404 : 200,
+    status: name && !row && !official ? 404 : 200,
     headers: {
       'content-type': 'text/html; charset=utf-8',
       'cache-control': 'public, max-age=0, must-revalidate',
@@ -94,7 +96,7 @@ function find(b, t) {
 export async function sitemap(env, url) {
   const r = await env.DB.prepare('SELECT name,at FROM worlds WHERE listed=1 ORDER BY at DESC LIMIT 5000').all();
   return new Response(
-    `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${url.origin}/</loc></url><url><loc>${url.origin}/help</loc></url>${r.results.map(w => `<url><loc>${esc(url.origin + '/' + encodeURIComponent(w.name))}</loc><lastmod>${new Date(w.at).toISOString()}</lastmod></url>`).join('')}</urlset>`,
+    `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${url.origin}/</loc></url><url><loc>${url.origin}/help</loc></url><url><loc>${url.origin}/world/main</loc></url>${r.results.map(w => `<url><loc>${esc(url.origin + '/' + encodeURIComponent(w.name))}</loc><lastmod>${new Date(w.at).toISOString()}</lastmod></url>`).join('')}</urlset>`,
     { headers: { 'content-type': 'application/xml' } },
   );
 }

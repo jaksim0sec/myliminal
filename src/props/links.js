@@ -5,6 +5,7 @@ const isTV = p => /^crt/.test(p.type);
 function doorTo(p) {
   const v = p.meta.to;
   if (typeof v !== 'string') return null;
+  if(v==='/'||v==='/world/main')return {in:v,name:p.meta.tn||v};
   if (/^\/[0-9a-z_-]{2,20}$/.test(v)) return { in: v, name: p.meta.tn || v };
   try {
     const u = new URL(v);

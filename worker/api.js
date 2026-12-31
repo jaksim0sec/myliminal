@@ -18,6 +18,7 @@
 //   POST   w/:name/letters          편지 넣기 / GET 읽기(주인) / POST :id/read · :id/unveil / DELETE :id
 //   POST   w/:name/push             알림 받을 기기 (주인)
 //   GET    admin/reports            신고 목록 (관리자)
+import { wishAPI, discoverAPI } from './wishes.js';
 import { letters } from './letters.js';
 import { music } from './music.js';
 import { picture } from './page.js';
@@ -51,9 +52,16 @@ export async function api(req, env, ctx, url) {
   const bearer = (req.headers.get('authorization') || '').replace(/^Bearer /, '');
   const admin = async () => !!env.ADMIN_KEY && bearer.length > 15 && same(await sha(bearer), await sha(env.ADMIN_KEY));
 
+  if (seg[0] === 'wishes') return wishAPI(req,env,url,seg,ip);
+  if (seg[0] === 'discover') return discoverAPI(req,env);
   if (seg[0] === 'push-key') return json({ key: env.VAPID_PUBLIC || '' });
   if (seg[0] === 'music') return music(req, env, ctx, url, seg[1], ip);
   if (seg[0] === 'tube' && m === 'GET') return tube(env, seg[1] || '', ip);
+  if(seg[0]==='admin'&&seg[1]==='wish-reports'&&m==='GET'){
+    if(!(await admin()))return fail('key',401);
+    const r=await db.prepare('SELECT l.id,l.world,l.fixture,l.engraving,l.wish,l.visible,COUNT(*) n FROM wish_reports r JOIN wish_locks l ON l.id=r.lock_id GROUP BY l.id,l.world,l.fixture,l.engraving,l.wish,l.visible ORDER BY n DESC LIMIT 200').all();
+    return json({reports:r.results});
+  }
   if (seg[0] === 'admin' && seg[1] === 'reports' && m === 'GET') {
     if (!(await admin())) return fail('key', 401);
     const r = await db
@@ -220,6 +228,7 @@ async function world(req, env, ctx, url, { name, w, ip, owner, admin, session })
       desc: w.descr,
       cover: w.cover,
       index: !!w.listed,
+      discover: !!w.discover,
       at: w.at,
       visits: w.visits,
       stones: w.stones,
@@ -242,8 +251,8 @@ async function world(req, env, ctx, url, { name, w, ip, owner, admin, session })
           : '';
     const cover = okId(String(b.cover || '')) ? b.cover : '';
     await db
-      .prepare(`UPDATE worlds SET body=?,title=?,descr=?,cover=?,listed=?,at=?${face === null ? '' : ',face=?'} WHERE name=?`)
-      .bind(JSON.stringify(keep), line(b.title, 30), line(b.desc, 70), cover, b.index ? 1 : 0, Date.now(), ...(face === null ? [] : [face]), name)
+      .prepare(`UPDATE worlds SET body=?,title=?,descr=?,cover=?,listed=?,discover=COALESCE(?,discover),at=?${face === null ? '' : ',face=?'} WHERE name=?`)
+      .bind(JSON.stringify(keep), line(b.title, 30), line(b.desc, 70), cover, b.index ? 1 : 0, typeof b.discover === "boolean" ? Number(b.discover) : null, Date.now(), ...(face === null ? [] : [face]), name)
       .run();
     const use = [cover, ...b.props.flatMap(p => (p && p.m ? [p.m.img, ...(Array.isArray(p.m.ims) ? p.m.ims : [])] : []))].filter(x => x && okId(String(x))).slice(0, 90);
     ctx.waitUntil(
@@ -261,10 +270,10 @@ async function world(req, env, ctx, url, { name, w, ip, owner, admin, session })
       if (no) return no;
     }
     await db.batch(
-      ['worlds:name', 'pics:world', 'letters:world', 'pushes:world', 'here:world', 'reports:world'].map(q => {
+      [db.prepare('DELETE FROM wish_reports WHERE lock_id IN (SELECT id FROM wish_locks WHERE world=?)').bind(name), ...['worlds:name', 'pics:world', 'letters:world', 'pushes:world', 'here:world', 'reports:world', 'wish_locks:world'].map(q => {
         const [t, c] = q.split(':');
         return db.prepare(`DELETE FROM ${t} WHERE ${c}=?`).bind(name);
-      }),
+      })],
     );
     return logout(json({ ok: true }), url, name);
   }
@@ -288,6 +297,7 @@ function cleanMeta(v, deep = 0) {
 }
 function cleanWorld(b) {
   const small = o => (o && typeof o === 'object' && !Array.isArray(o) ? cleanMeta(o, 2) : null);
+  const fixtureIds = new Set();
   return {
     props: b.props
       .filter(p => p && typeof p === 'object' && /^[a-z][a-z0-9-]{1,19}$/.test(p.id))
@@ -297,8 +307,13 @@ function cleanWorld(b) {
         if (p.s !== undefined) o.s = num(p.s, 0.05, 20, 1);
         if (p.z !== undefined) o.z = num(p.z, -20, 80);
         if (p.m && typeof p.m === 'object' && !Array.isArray(p.m)) o.m = cleanMeta(p.m);
+        if (o.id === "wish-rail") {
+          const fid = o.m?.fid;
+          if (!/^[a-f0-9]{24}$/.test(fid || "") || fixtureIds.has(fid)) return null;
+          fixtureIds.add(fid);
+        }
         return o;
-      }),
+      }).filter(Boolean),
     env: small(b.env) || {},
     tz: cut(b.tz, 60),
     spot: small(b.spot),

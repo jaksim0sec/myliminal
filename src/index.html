@@ -20,6 +20,37 @@
   </div>
   <noscript>나만의 3D 공간을 꾸미고 친구에게 편지를 남기려면 자바스크립트를 켜 주세요.</noscript>
   <canvas id="c"></canvas>
+  <button id="worldPortal" type="button" aria-label="공식 공간과 다른 공간 둘러보기">{{icon door-open}}<span>새해의 언덕</span></button>
+  <div id="themePicker" hidden>
+    <div class="themeCard">
+      <div class="themeHeadline"><span>내 첫 공간</span><b>어떤 곳에 살고 싶나요?</b><small>실제 풍경을 보며 골라요.</small></div>
+      <div id="themeChoices" role="listbox" aria-label="시작 테마"></div>
+      <div id="themeDescription"></div>
+      <button id="themeConfirm" class="bt w" type="button">이 공간에서 시작하기</button>
+    </div>
+  </div>
+  <div id="worldMenu" class="bs" data-glass="30">
+    <div class="grip"><i></i></div><div class="hdr"><b id="worldMenuTitle">우리의 공간</b><button class="ib" id="worldMenuX" aria-label="닫기">{{icon x}}</button></div>
+    <div class="worldFeature"><div class="worldFeatureText"><span>MYLIMINAL · 2027</span><b>새해의 언덕</b><span id="worldCountdown" hidden></span><small id="worldWishCount">올해의 소원을 남겨요</small></div><button id="worldEnter" class="bt w">찾아가기</button></div>
+    <div class="worldActions"><button id="worldHome" class="bt">내 공간</button><button id="worldExplore" class="bt">공개 공간 둘러보기</button></div><button class="bt" id="worldShare">친구에게 새해의 언덕 보내기</button>
+    <div id="worldDiscovery" hidden><p id="worldDiscoveryStatus"></p><div id="worldDiscoveryCards"></div></div>
+  </div>
+  <div id="wishSheet" class="bs" data-glass="30">
+    <div class="grip"><i></i></div><div class="hdr"><b>2027 소원 자물쇠</b><button id="wishClose" class="ib" aria-label="닫기">{{icon x}}</button></div>
+    <div id="wishTop"><span id="wishCount"></span><button id="wishCopy">내 공간에 놓기</button></div>
+    <div id="wishSlots" role="group" aria-label="실제 난간 자물쇠 위치"></div>
+    <div id="wishInfo" hidden><b id="wishEngraving"></b><p id="wishText"></p><div class="two"><button id="wishReport" class="bt">신고</button><button id="wishRemove" class="bt">자물쇠 빼기</button></div></div>
+    <div id="wishForm">
+      <div id="wishTypes" aria-label="자물쇠 모양"></div><div id="wishColors" aria-label="자물쇠 색"></div>
+      <input id="wishEngrave" type="text" maxlength="18" placeholder="각인 (선택)" autocomplete="off">
+      <textarea id="wishMessage" maxlength="140" rows="2" placeholder="2027년의 소원을 적어요"></textarea>
+      <label id="wishPublic"><input type="checkbox" id="wishVisible"> 다른 방문자도 소원 읽기 허용</label>
+      <button id="wishHang" class="bt w">자물쇠 걸기</button>
+    </div>
+    <p id="wishStatus" role="status"></p>
+  </div>
+  <div id="worldAsset" class="bs" data-glass="30"><div class="grip"><i></i></div><div class="hdr"><b id="worldAssetName"></b><button id="worldAssetClose" class="ib" aria-label="닫기">{{icon x}}</button></div><button class="bt w" id="worldAssetAdd">내 공간에 놓기</button></div>
+
   <div class="hd" id="hdA" role="button" aria-label="앞쪽 길이"><i>{{icon arrows-horizontal}}</i></div>
   <div class="hd" id="hdB" role="button" aria-label="뒤쪽 길이"><i>{{icon arrows-horizontal}}</i></div>
   <div class="hd" id="hdC" role="button" aria-label="폭"><i>{{icon arrows-horizontal}}</i></div>
@@ -244,6 +275,7 @@
         </div>
       </div>
       <div class="gp">
+        <div class="rw" id="pfWorld" role="button"><i class="ri">{{icon door-open}}</i><div>공식 월드 · 공개 공간</div>{{icon caret-right}}</div>
         <div class="rw" id="pfMove" role="button">
           <i class="ri">{{icon door-open}}</i>
           <div>다른 공간 구경 가기</div>
@@ -278,6 +310,9 @@
           <i class="ri">{{icon bell}}</i>
           <div>새 편지 알림<small>창을 닫아 둬도 알려 줘요</small></div>
           <i class="swi"></i>
+        </div>
+        <div class="rw" id="hDiscover" role="switch" aria-checked="false">
+          <i class="ri">{{icon eye}}</i><div>공개 공간 둘러보기에 표시<small>켜면 처음 보는 사람도 내 공간을 발견할 수 있어요</small></div><i class="swi"></i>
         </div>
         <div class="rw" id="hIdx" role="switch">
           <i class="ri">{{icon magnifying-glass}}</i>

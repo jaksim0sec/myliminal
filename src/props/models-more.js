@@ -853,7 +853,7 @@ function buildCamper(m) {
 
 // ---------- 편지 자물쇠 ----------
 const HEARTS = [0xd8433b, 0xf0b440, 0x4f8fc0, 0x6da56a, 0xe58aa0, 0xc9a263, 0x8b78c4];
-function buildLocks() {
+function buildLocks(m = {}) {
   withKit(() => {
     const W = 1.05,
       gr = 0x3f4a47;
@@ -881,7 +881,7 @@ function buildLocks() {
           N = Math.max(2, Math.round((x1 - x0) / 0.0785));
         sweep(Array.from({ length: N + 1 }, (_, k) => [lerp(x0, x1, k / N), f(lerp(ya, yb, k / N)), 0.0062 * d * ((k + i) & 1 ? 1 : -1)]), 0.0042, 0xaab0ad, 4);
       }
-    for (let i = 0; i < 19; i++) {
+    for (let i = 0; i < (m.empty ? 0 : 19); i++) {
       const x = lerp(-0.9, 0.9, hashI(i, 71)),
         y = 0.42 + hashI(i, 72) * 0.62,
         r = (hashI(i, 73) - 0.5) * 0.5,

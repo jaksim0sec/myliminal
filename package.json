@@ -13,6 +13,8 @@
     "deploy": "npm run db:remote && wrangler deploy",
     "push-keys": "node tools/push-keys.mjs",
     "test": "npm run build && node --test test/api.test.mjs",
+    "test:wishes": "npm run build && node --test test/wishes.test.mjs",
+    "test:worlds-ui": "npm run build && node test/worlds-ui.mjs",
     "test:ui": "npm run build && node test/ui.mjs",
     "format": "prettier --write \"src/**/*.{js,css}\" \"worker/**/*.js\" \"test/**/*.mjs\" \"tools/**/*.mjs\""
   },

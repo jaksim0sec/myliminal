@@ -34,6 +34,8 @@ function homeUI() {
   hEl('SeenN').textContent = (Net.visits || 0).toLocaleString() + '명';
   mailRow();
   hEl('Idx').classList.toggle('on', Home.index);
+  hEl('Discover').classList.toggle('on', !!Home.discover);
+  hEl('Discover').setAttribute('aria-checked',String(!!Home.discover));
   hEl('Bell').classList.toggle('on', Home.bell);
   WORLD.guest || avaUI();
 }

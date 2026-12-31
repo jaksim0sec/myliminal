@@ -276,9 +276,9 @@ function groundReset() {
   HY = floorAt(X, Z);
 }
 const spaceDump = () =>
-  Space.ground === 'meadow' && Space.cov === COV0 && !Space.moon
+  TerrainTheme.id === 'meadow' && Space.ground === 'meadow' && Space.cov === COV0 && !Space.moon
     ? []
-    : [{ id: 'space', x: 0, y: 0, m: { v: 2, g: Space.ground, c: r3(Space.cov), n: Space.moon } }];
+    : [{ id: 'space', x: 0, y: 0, m: { v: 2, g: Space.ground, c: r3(Space.cov), n: Space.moon, th: TerrainTheme.id, tv:1 } }];
 function spaceCells() {
   const cr = document.getElementById('cloudRange');
   if (cr && document.activeElement !== cr) cr.value = Space.cov;

@@ -106,3 +106,11 @@ migrations/         D1 표
 - 모자 파일(`assets/hats/*.bin`)의 형식은 `src/hero/costume.js` 의 `hatFetch` 위에 적혀 있음.
 
 가져다 쓴 글꼴과 아이콘은 [THIRD_PARTY.md](THIRD_PARTY.md).
+
+### 2027 새해의 언덕
+- 기존 운영 DB에는 `supabase/migrations/20261231_worlds_wishes.sql`만 적용한다. 초기화하지 않는다.
+- 공식 월드는 `/world/main`이다. 18개 × 96자리 난간에 실제 저장된 자물쇠만 렌더링한다. 개인 공간 난간은 위치/크기와 독립적인 fixture ID로 소원을 보존한다.
+- 공개 탐색은 명시적인 opt-in(`discover`)만 노출한다. 링크 접근 및 검색엔진 허용 설정과 구별한다.
+- `npm run test:wishes`(Node 22.16+)는 실제 Worker 라우팅과 SQL 제약을 테스트하고, `npm run test:worlds-ui`는 Playwright에서 가입·테마·난간을 확인한다.
+- 새 로딩은 `performance.getEntriesByName('myliminal:first-scene')`으로 첫 실제 프레임 시간을 측정할 수 있다.
+- 운영 순서: 추가 마이그레이션 → 기존 Vercel 프로젝트에서 새 빌드 준비 → Supabase Edge Function 교체와 프론트 배포를 연이어 수행 → 루트/개인 공간/공식 월드/소원 API 확인.

@@ -32,7 +32,7 @@ const homesDrop = name =>
 // 이 공간의 주인으로 바꿔 앉음. key가 비었으면 쿠키로 로그인된 것
 function homeEnter(name, key, title) {
   homesKeep({ name, key, own: !key, title }, Home);
-  Object.assign(Home, { name, key, own: key ? 0 : 1, title: title || '', desc: '', cover: '', index: false, bell: false });
+  Object.assign(Home, { name, key, own: key ? 0 : 1, title: title || '', desc: '', cover: '', index: false, discover: false, bell: false });
   Net.dirty = 0;
   WORLD.gone = true; // 떠나면서 지금 공간의 내용을 저 공간 자리에 저장하지 않게
   for (const k of [WORLD.saveKey, SPOT_KEY, LOOK_NEW])
