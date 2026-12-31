@@ -309,56 +309,43 @@ for (const [el, sx, sz] of HDS) {
     if (!p || !isStruct(p)) return;
     e.stopPropagation();
     e.preventDefault();
+    if(hd || p.meta.inf || e.button!==0) return;
+    // Capture the actual handle plane and the exact touched point (not its centre).
+    const G=structGeo(p), plane=p.y+(sz<0&&p.type==='stair'?G.rise*p.meta.n:0)+.3;
+    const hit=resizePlaneHit(camRay(e.clientX,e.clientY),plane);
+    if(!hit)return;
     Hist.commit();
-    B3.fit = null;
-    hd = { el, p, o: { x: p.x, z: p.z, yaw: p.yaw }, L: p._hl, W: structGeo(p).hw };
-    p._drag = true;
-    try {
-      el.setPointerCapture(e.pointerId);
-    } catch (_) {}
+    B3.fit=null;
+    hd={el,p,id:e.pointerId,o:{x:p.x,z:p.z,yaw:p.yaw},L:p._hl,W:G.hw,per:G.per,
+      n:p.meta.n,plane,hit,sx,sz,cam:{cx,cz,cy,cameraY,range,rangeF,yaw,look,tilt,FOC}};
+    p._drag=true;
+    try {el.setPointerCapture(e.pointerId);}catch(_){}
   });
-  el.addEventListener('pointermove', e => {
-    if (!hd || hd.el !== el) return;
-    const p = hd.p,
-      hit = rayGround(e.clientX, e.clientY);
-    if (!hit) return;
-    const [a, b] = toLocal(hd.o, hit.x, hit.z);
-    if (sx) {
-      const r = { hall: [1.5, 4.5], room: [1.5, 5.5], stair: [1.25, 4.5] }[p.type],
-        w = clamp(Math.round((a * sx - 0.7 + hd.W) * 2) / 4, ...r);
-      if (w !== p.meta.w) {
-        const q = toWorld(hd.o, (w - hd.W) * sx, 0);
-        Props.update(p, { x: q[0], z: q[1], meta: { w } });
-      }
-    } else {
-      const t = b * sz + hd.L - 0.8,
-        m = {};
-      let L;
-      if (p.type === 'room') {
-        L = clamp(Math.round(t), 4, 18);
-        m.l = L;
-      } else {
-        const per = structGeo(p).per;
-        m.n = clamp(Math.round(t / per), 1, p.type === 'stair' ? 5 : 8);
-        L = m.n * per;
-      }
-      if (m.l === p.meta.l && m.n === p.meta.n) return;
-      const q = toWorld(hd.o, 0, (-hd.L + L / 2) * sz);
-      Props.update(p, { x: q[0], z: q[1], meta: m });
-    }
+  el.addEventListener('pointermove',e=>{
+    if(!hd||hd.el!==el||hd.id!==e.pointerId)return;
+    e.stopPropagation();e.preventDefault();
+    const p=hd.p;
+    if(Edit.sel!==p||!Props.list.includes(p))return;
+    const hit=resizePlaneHit(camRay(e.clientX,e.clientY),hd.plane);
+    if(!hit)return;
+    const patch=resizeStructurePatch(hd,hit,p.type);
+    if(!patch||!inZone(patch.x,patch.z))return;
+    if(Math.abs(patch.x-p.x)<1e-8&&Math.abs(patch.z-p.z)<1e-8&&Object.keys(patch.meta).every(k=>patch.meta[k]===p.meta[k]))return;
+    Props.update(p,patch);
   });
-  const up = () => {
-    if (!hd || hd.el !== el) return;
-    const p = hd.p;
-    hd = null;
-    p._drag = false;
-    Space.dirty = true;
+  const up=e=>{
+    if(!hd||hd.el!==el||hd.id!==e.pointerId)return;
+    const p=hd.p;
+    hd=null;
+    p._drag=false;
+    Space.dirty=true;
     propTouchShadow(p);
     Hist.commit();
-    planFit(p);
+    if(Edit.sel===p&&Props.list.includes(p))planFit(p);
   };
   el.addEventListener('pointerup', up);
   el.addEventListener('pointercancel', up);
+  el.addEventListener('lostpointercapture', up);
 }
 function handleFrame(p) {
   const on = !!p && UI.editMode && isStruct(p) && !p._sink && !p.meta.inf;
@@ -533,7 +520,7 @@ function structScale(p, f) {
   Props.update(p, {
     meta:
       p.type === 'room'
-        ? { w: r3(clamp(m.w * k, 1.3, 5)), h: r3(clamp(m.h * k, 2.4, 7)), l: r3(clamp(m.l * k, 4, 18)) }
+        ? { w: r3(clamp(m.w * k, 1.3, 5.5)), h: r3(clamp(m.h * k, 2.3, 7)), l: r3(clamp(m.l * k, 4, 18)) }
         : { w: r3(clamp(m.w * k, 1.1, 4.5)), h: r3(p.type === 'stair' ? m.h : clamp(m.h * k, 2.3, 6.5)) },
   });
 }
