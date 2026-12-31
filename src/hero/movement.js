@@ -154,6 +154,10 @@ function update(dt) {
     camK = m < camK ? m : lerp(camK, m + 0.1, 1 - Math.exp(-dt * 3.5));
     range = Math.max(0.8, Math.min(rangeF, camK));
   } else camK = 99;
+  // The sizing gesture owns the projection until release; camera easing must not feed back into the drag.
+  if(typeof hd!=='undefined'&&hd?.cam){
+    ({cx,cz,cy,cameraY,range,rangeF,yaw,look,tilt}=hd.cam);
+  }
   if (todTarget === null) hour = (hour + dt * flowRate) % 24;
   else {
     let d = todTarget - hour;

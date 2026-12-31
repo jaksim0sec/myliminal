@@ -19,6 +19,7 @@ function inZone(x, z) {
   return hypot(x - ZONE.x, z - ZONE.z) <= ZONE.r;
 }
 function clampZone(x, z) {
+  if(!Number.isFinite(x)||!Number.isFinite(z))return [ZONE.x,ZONE.z];
   const d = hypot(x - ZONE.x, z - ZONE.z);
   if (d <= ZONE.r) return [x, z];
   const k = ZONE.r / d;
@@ -65,14 +66,15 @@ const Props = {
       type,
       x,
       z,
-      h: o.h ?? def.h0 ?? 0,
-      yaw: o.yaw || 0,
+      h: Number.isFinite(o.h)?o.h:(def.h0??0),
+      yaw: Number.isFinite(o.yaw)?o.yaw:0,
       s: 1,
       meta: Object.assign({}, def.meta, o.meta),
       wild: false,
       _seed: hashI(this._uid * 7 + 3, 991),
     };
-    p.s = clamp(o.s ?? 1, def.scale[0], def.scale[1]);
+    p.s = clamp(Number.isFinite(o.s)?o.s:1, def.scale[0], def.scale[1]);
+    if(isStruct(p))normalizeStructMeta(p);
     if (def.init) def.init(p);
     propDerive(p);
     this.list.push(p);
@@ -93,11 +95,15 @@ const Props = {
     }
     const def = PropTypes.get(p.type),
       on = def.top ? ridersOf(p) : null;
-    if (patch.x !== undefined || patch.z !== undefined) [p.x, p.z] = clampZone(patch.x ?? p.x, patch.z ?? p.z);
-    if (patch.h !== undefined) p.h = Math.max(0, patch.h);
-    if (patch.yaw !== undefined) p.yaw = wrapA(patch.yaw);
-    if (patch.s !== undefined) p.s = clamp(patch.s, def.scale[0], def.scale[1]);
-    if (patch.meta) Object.assign(p.meta, patch.meta);
+    if (Number.isFinite(patch.x) || Number.isFinite(patch.z)) [p.x,p.z]=clampZone(Number.isFinite(patch.x)?patch.x:p.x,Number.isFinite(patch.z)?patch.z:p.z);
+    if (Number.isFinite(patch.h)) p.h = Math.max(0, patch.h);
+    if (Number.isFinite(patch.yaw)) p.yaw = wrapA(patch.yaw);
+    if (Number.isFinite(patch.s)) p.s = clamp(patch.s, def.scale[0], def.scale[1]);
+    if (patch.meta) {
+      const m = isStruct(p) ? Object.fromEntries(Object.entries(patch.meta).filter(([k,v])=>!(k in sMeta[p.type])||typeof sMeta[p.type][k]!=='number'||Number.isFinite(v))) : patch.meta;
+      Object.assign(p.meta,m);
+    }
+    if(isStruct(p))normalizeStructMeta(p);
     propDerive(p);
     if (on && on.length) ride(p, on);
     propTouchShadow(p);
