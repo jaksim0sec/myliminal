@@ -47,6 +47,7 @@
   "props/models-mural.js",
   "props/glow.js",
   "structures/build.js",
+  "structures/resize.js",
   "structures/plan.js",
   "props/history.js",
   "ui/drawer.js",

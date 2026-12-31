@@ -66,8 +66,8 @@ const Props = {
       type,
       x,
       z,
-      h: o.h ?? def.h0 ?? 0,
-      yaw: o.yaw || 0,
+      h: Number.isFinite(o.h)?o.h:(def.h0??0),
+      yaw: Number.isFinite(o.yaw)?o.yaw:0,
       s: 1,
       meta: Object.assign({}, def.meta, o.meta),
       wild: false,
@@ -100,7 +100,10 @@ const Props = {
     if (Number.isFinite(patch.h)) p.h = Math.max(0, patch.h);
     if (Number.isFinite(patch.yaw)) p.yaw = wrapA(patch.yaw);
     if (Number.isFinite(patch.s)) p.s = clamp(patch.s, def.scale[0], def.scale[1]);
-    if (patch.meta) Object.assign(p.meta, patch.meta);
+    if (patch.meta) {
+      const m = isStruct(p) ? Object.fromEntries(Object.entries(patch.meta).filter(([k,v])=>!(k in sMeta[p.type])||typeof sMeta[p.type][k]!=='number'||Number.isFinite(v))) : patch.meta;
+      Object.assign(p.meta,m);
+    }
     if(isStruct(p)) normalizeStructMeta(p);
     propDerive(p);
     if (on && on.length) ride(p, on);
