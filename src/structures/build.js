@@ -108,6 +108,7 @@ function buildMove(a, e) {
     s.p._drag = true;
     s.p._sink = -(s.p.meta.h - 1);
   } else Props.update(s.p, f);
+  Props.update(s.p,planSnap(s.p,f.x,f.z,f.yaw));
 }
 function buildCancel() {
   const s = Build.stroke;
@@ -134,6 +135,8 @@ function buildUp(a, e) {
     s.p._sink = -(s.p.meta.h - 1);
   }
   Build.stroke = null;
+  if(!s.p._snap)Props.update(s.p,planSnap(s.p,s.p.x,s.p.z,s.p.yaw));
+  assemblyCommit(s.p);
   s.p._drag = true;
   s.p._rise = performance.now();
   Space.dirty = true;

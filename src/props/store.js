@@ -16,14 +16,11 @@ const APP_TITLE = document.title,
   WORLD = { official: location.pathname === '/world/main', wild: location.pathname !== '/world/main', saveKey: 'meadow-world-v3' };
 const r3 = v => Math.round(v * 1000) / 1000;
 function inZone(x, z) {
-  return hypot(x - ZONE.x, z - ZONE.z) <= ZONE.r;
+  return Math.max(abs(x - ZONE.x), abs(z - ZONE.z)) <= ZONE.r;
 }
 function clampZone(x, z) {
-  const d = hypot(x - ZONE.x, z - ZONE.z);
   if (!Number.isFinite(x) || !Number.isFinite(z)) return [ZONE.x, ZONE.z];
-  if (d <= ZONE.r) return [x, z];
-  const k = ZONE.r / d;
-  return [ZONE.x + (x - ZONE.x) * k, ZONE.z + (z - ZONE.z) * k];
+  return [clamp(x,ZONE.x-ZONE.r,ZONE.x+ZONE.r),clamp(z,ZONE.z-ZONE.r,ZONE.z+ZONE.r)];
 }
 const envDump = () => ({
   rt: 1,
@@ -74,10 +71,16 @@ const Props = {
       _seed: hashI(this._uid * 7 + 3, 991),
     };
     p.s = clamp(Number.isFinite(o.s)?o.s:1, def.scale[0], def.scale[1]);
-    if(isStruct(p)) normalizeStructMeta(p);
+    if(isStruct(p)){
+      normalizeStructMeta(p);
+      if(!/^[a-f0-9]{24}$/.test(p.meta.sid||'')||this.list.some(q=>q!==p&&q.meta.sid===p.meta.sid)){
+        p.meta.sid=assemblyId();delete p.meta.joint;
+      }
+    }
     if (def.init) def.init(p);
     propDerive(p);
     this.list.push(p);
+    if(isStruct(p)&&!this._loading)assemblyResolve();
     propTouchShadow(p);
     this._emit('add', p);
     return p;
@@ -106,6 +109,7 @@ const Props = {
     }
     if(isStruct(p)) normalizeStructMeta(p);
     propDerive(p);
+    if(isStruct(p)&&!this._loading)assemblyResolve();
     if (on && on.length) ride(p, on);
     propTouchShadow(p);
     this._emit('update', p);
@@ -117,6 +121,7 @@ const Props = {
     const p = this.list[i],
       on = PropTypes.get(p.type).top ? ridersOf(p) : [];
     this.list.splice(i, 1);
+    if(isStruct(p))assemblyResolve();
     for (const { q } of on) this.update(q, { h: 0 });
     wallFree(p);
     propTouchShadow(p);
@@ -155,6 +160,7 @@ const Props = {
       themeTerrain(m.th || 'meadow');
       setSpace({ g: m.g || 'meadow', c: m.v === 2 ? m.c : COV0, n: m.n || 0 }, true);
     }
+    this._loading=true;
     for (const d of data || []) {
       if (d.id === 'space') continue;
       if (d.id === 'path') {
@@ -168,6 +174,7 @@ const Props = {
       const p = this.add(d.id, d.x, d.y, { h: d.z || 0, yaw: d.r || 0, s: d.s ?? 1, meta: d.m });
       p._fresh = false;
     }
+    this._loading=false;assemblyResolve();
     trailRedraw();
   },
   save() {

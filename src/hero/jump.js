@@ -15,7 +15,8 @@ function jumpStep(f, dt) {
   Jump.k = lerp(Jump.k, Jump.air ? 1 : 0, 1 - Math.exp(-dt * (Jump.air ? 14 : 18)));
   if (!Jump.air) return false;
   Jump.v -= 11.5 * dt;
-  HY += Jump.v * dt;
+  const next=HY+Jump.v*dt;
+  if(Jump.v>0){HY=structCeiling(X,Z,HY,next);if(HY<next)Jump.v=0;}else HY=next;
   idleT = 0;
   if (Jump.v < 0 && HY <= f) {
     HY = f;

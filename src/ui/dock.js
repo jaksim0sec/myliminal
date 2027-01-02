@@ -122,6 +122,7 @@ function twin(p) {
   Hist.commit();
   const meta = JSON.parse(JSON.stringify(p.meta)),
     o = { yaw: p.yaw, s: p.s, h: p.h, meta };
+  if(isStruct(p)){delete meta.sid;delete meta.joint;}
   let q;
   if (isStruct(p) || p.type === 'wall') {
     const d = isStruct(p) ? structGeo(p).hw * 2 + 4 : 1.6;
@@ -205,12 +206,14 @@ function editDown(e, hh) {
     pickProp(e.clientX, e.clientY, e.pointerType === 'mouse' ? [6] : [10, 20]) ||
     (B3.on ? planPick(e.clientX, e.clientY) : null);
   if (!p) return false;
-  const hit = rayGround(e.clientX, e.clientY);
+  const ph=isStruct(p)?resizePlaneHit(camRay(e.clientX,e.clientY),p.y):null;
+  const hit = ph?{x:ph[0],z:ph[1]}:rayGround(e.clientX, e.clientY);
   contacts.set(e.pointerId, {
     prop: p,
     sx: e.clientX,
     sy: e.clientY,
     moved: false,
+    startYaw:p.yaw, plane:isStruct(p)?p.y:null,
     fresh: Edit.sel !== p && (p.type === 'wall' || (isStruct(p) && !B3.on)),
     off: hit ? [p.x - hit.x, p.z - hit.z] : [0, 0],
   });
@@ -229,13 +232,19 @@ function editMove(a, e) {
     a.prop._drag = true;
   }
   if (!a.moved) return;
-  const hit = reach(rayGround(e.clientX, e.clientY), 18);
+  const ph=a.plane!==null?resizePlaneHit(camRay(e.clientX,e.clientY),a.plane):null;
+  const hit = ph?{x:ph[0],z:ph[1],ok:true}:reach(rayGround(e.clientX, e.clientY), 18);
   if (!hit || !hit.ok) return;
-  moveProp(a.prop, hit.x + a.off[0], hit.z + a.off[1]);
+  if(isStruct(a.prop)){
+    const p=a.prop,root=assemblyRoot(p),x=hit.x+a.off[0],z=hit.z+a.off[1];
+    if(root!==p)assemblyMoveRoot(p,x,z);
+    else Props.update(p,planSnap(p,x,z,a.startYaw));
+  }else moveProp(a.prop, hit.x + a.off[0], hit.z + a.off[1]);
 }
 function editUp(a) {
   if (a.prop._drag) {
     a.prop._drag = false;
+    if(isStruct(a.prop))assemblyCommit(a.prop);
     propTouchShadow(a.prop);
   }
 }
@@ -255,17 +264,19 @@ selDial.addEventListener('pointermove', e => {
   if (!dialDrag || !Edit.sel) return;
   const d = e.clientX - dialDrag.x;
   dialDrag.x = e.clientX;
-  Props.update(Edit.sel, { yaw: Edit.sel.yaw - d * DIAL_K });
+  const p=isStruct(Edit.sel)?assemblyRoot(Edit.sel):Edit.sel;
+  if(isStruct(p))assemblyTurnRoot(p,p.yaw-d*DIAL_K);else Props.update(p, { yaw: p.yaw - d * DIAL_K });
 });
 const dialEnd = () => {
   if (!dialDrag) return;
   dialDrag = null;
-  const p = Edit.sel;
+  let p = Edit.sel;
   if (!p) return;
   p._drag = false;
+  if(isStruct(p))p=assemblyRoot(p);
   const q = PI / 4,
     sn = Math.round(p.yaw / q) * q;
-  if (abs(wrapA(p.yaw - sn)) < 0.06) Props.update(p, { yaw: sn });
+  if (abs(wrapA(p.yaw - sn)) < 0.06) {if(isStruct(p))assemblyTurnRoot(p,sn);else Props.update(p, { yaw: sn });}
   else propTouchShadow(p);
 };
 selDial.addEventListener('pointerup', dialEnd);
@@ -309,12 +320,7 @@ function editPan(dx, dy) {
     kf = k / Math.max(0.35, sin(look));
   f[0] += -cos(yaw) * dx * k - sin(yaw) * dy * kf;
   f[1] += sin(yaw) * dx * k - cos(yaw) * dy * kf;
-  const d = hypot(f[0] - ZONE.x, f[1] - ZONE.z),
-    R = ZONE.r + 8;
-  if (d > R) {
-    f[0] = ZONE.x + ((f[0] - ZONE.x) * R) / d;
-    f[1] = ZONE.z + ((f[1] - ZONE.z) * R) / d;
-  }
+  const R=ZONE.r+8;f[0]=clamp(f[0],ZONE.x-R,ZONE.x+R);f[1]=clamp(f[1],ZONE.z-R,ZONE.z+R);
 }
 function editCamMove(a, e) {
   const x = e.clientX,

@@ -83,21 +83,11 @@ function update(dt) {
   if (sit > 0.05 && m > 0.04) sitTarget = 0;
   let oldX = X,
     oldZ = Z;
-  let [nx, nz] = deflect(X + vx * dt, Z + vz * dt);
-  if (!structHit(X, Z, HY)) {
-    const ok = (x, z) => !structHit(x, z, HY) && floorAt(x, z) > HY - (Jump.air ? 3.2 : 0.8);
-    if (!ok(nx, nz)) [nx, nz] = slideWalk(nx, nz, ok);
-  } // 벽에 막히고, 높은 턱에서는 안 떨어짐
-  if (floorAt(nx, nz) < -0.3) {
-    if (floorAt(nx, Z) >= -0.3) nz = Z;
-    else if (floorAt(X, nz) >= -0.3) nx = X;
-    else {
-      nx = X;
-      nz = Z;
-    }
-  }
-  X = nx;
-  Z = nz;
+  const [tx,tz]=deflect(X+vx*dt,Z+vz*dt);
+  const feet=Jump.air?HY:(walkSurface&&walkSurface.x===X&&walkSurface.z===Z?floorAt(X,Z,walkSurface.y):floorAt(X,Z,HY));
+  const result=sweepStructureWalk(X,Z,tx,tz,feet,Jump.air);
+  X=result.x;Z=result.z;
+  walkSurface={x:X,z:Z,y:result.y};
   let distance = hypot(X - oldX, Z - oldZ);
   if (distance > 0.0001) {
     let a = Math.atan2(X - oldX, Z - oldZ) - angle;
@@ -127,7 +117,7 @@ function update(dt) {
   cz = lerp(cz, ef ? ef[1] : Z + vz * 0.106 - cos(yaw) * follow, fl);
   cy = lerp(
     cy,
-    railCam ? railCam.y-.49*railCam.s : floorAt(ef ? ef[0] : X, ef ? ef[1] : Z) +
+    railCam ? railCam.y-.49*railCam.s : (UI.editMode&&Edit.sel&&isStruct(Edit.sel)?Edit.sel.y:floorAt(ef ? ef[0] : X, ef ? ef[1] : Z)) +
       0.54 +
       Math.min(0.92, range * 0.164) * low * (panelOpen ? 0 : 1) +
       (panelOpen ? Me.up - (Me.shift * range) / FOC : 0),

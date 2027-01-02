@@ -116,8 +116,8 @@ float caus(vec2 p,float t){vec2 w=(texture(ntex,p*.13+t*.01).rg-.5)*.35;float a=
 float grid(vec2 p,float w){vec2 f=fwidth(p)*1.1+1e-5,q=abs(fract(p-.5)-.5);vec2 l=1.-smoothstep(vec2(w)-f*.5,vec2(w)+f,q);l*=min(vec2(1.),w*2.6/f+.12);return max(l.x,l.y);}
 `;
 const V_BOX = `${SP_COM}
-layout(location=0)in vec3 pos;layout(location=1)in vec4 nm;layout(location=2)in vec3 isky;layout(location=3)in vec4 isun;uniform vec4 xf;uniform vec3 off;out vec3 W,Lp,Is,Iu;out float Vi;flat out vec3 N,Nl;flat out float M;
-void main(){Lp=pos+off;Nl=nm.xyz/127.;M=nm.w;Is=isky;Iu=isun.xyz;Vi=isun.w;float c=xf.z,s=xf.w;W=vec3(xf.x+c*Lp.x+s*Lp.z,Lp.y,xf.y-s*Lp.x+c*Lp.z);N=vec3(c*Nl.x+s*Nl.z,Nl.y,-s*Nl.x+c*Nl.z);vec3 p=W;if(mir>.5)p.y=-p.y;gl_Position=VP*vec4(p,1.);}`;
+layout(location=0)in vec3 pos;layout(location=1)in vec4 nm;layout(location=2)in vec3 isky;layout(location=3)in vec4 isun;uniform vec4 xf;uniform vec3 off;uniform float depthBias;out vec3 W,Lp,Is,Iu;out float Vi;flat out vec3 N,Nl;flat out float M;
+void main(){Lp=pos+off;Nl=nm.xyz/127.;M=nm.w;Is=isky;Iu=isun.xyz;Vi=isun.w;float c=xf.z,s=xf.w;W=vec3(xf.x+c*Lp.x+s*Lp.z,Lp.y,xf.y-s*Lp.x+c*Lp.z);N=vec3(c*Nl.x+s*Nl.z,Nl.y,-s*Nl.x+c*Nl.z);vec3 p=W;if(mir>.5)p.y=-p.y;gl_Position=VP*vec4(p,1.);gl_Position.z+=depthBias*gl_Position.w;}`;
 const F_BOX = `${SP_F}
 in vec3 W,Lp,Is,Iu;in float Vi;flat in vec3 N,Nl;flat in float M;uniform float baseY,selHL;uniform vec4 xf;
 void main(){ambC=ambU;if(mir>.5&&W.y<0.)discard;if(Lp.y>cutY)discard;
@@ -229,18 +229,32 @@ const GEO = new Map(),
   LIT = new Map();
 const ruleKey = p => {
   const m = p.meta;
-  return [p.type, r3(m.w), r3(m.h), r3(m.l || 0), m.m, m.sd].join();
+  return [p.type, r3(m.w), r3(m.h), r3(m.l || 0), m.m, m.sd, p._assemblyY!==undefined?1:0].join();
 };
-function structGeo(p) {
-  const key = ruleKey(p);
-  let G = GEO.get(key);
-  if (G) return G;
-  G = STRUCT[p.type](p.meta);
-  G.key = key;
+function structCollisionGeometry(p){
+  const G = STRUCT[p.type](p.meta);
+  // Connected pieces are real elevated volumes: replace ground-deep foundations
+  // with their own slab and keep all collision boxes on the same geometry.
+  if(p._assemblyY!==undefined)G.boxes=G.boxes.map(b=>({...b,a:[b.a[0],Math.max(-.22,b.a[1]),b.a[2]]}));
+  if(G.roof){
+    const z0=G.per?-G.per:G.z0,z1=G.per?0:G.z1;
+    G.boxes.push(SB(-G.hw,G.hw,-.22,0,z0,z1,p.meta.m));
+    if(G.doors)for(const [x,z,dx,dz,w] of G.doors){
+      G.boxes.push(dx?SB(x-.38,x,-.22,0,z-w,z+w,p.meta.m):SB(x-w,x+w,-.22,0,z-.38,z,p.meta.m));
+    }
+  }
   if (G.per) {
     G.z0 = -G.per;
     G.z1 = 0;
   }
+  return G;
+}
+function structGeo(p) {
+  const key = ruleKey(p);
+  let G = GEO.get(key);
+  if (G) return G;
+  G=structCollisionGeometry(p);
+  G.key=key;
   const Pp = [],
     nn = [],
     idx = [],
@@ -299,6 +313,12 @@ function structGeo(p) {
         const m = lu.length;
         for (let j = 0; j < lv.length - 1; j++)
           for (let i = 0; i < m - 1; i++) {
+            const center=[0,0,0];center[ax]=w;center[U1]=(lu[i]+lu[i+1])*.5;center[V1]=(lv[j]+lv[j+1])*.5;
+            const outer=w+(s?1:-1)*.0001;
+            if(bs.some(q=>q!==b&&center[U1]>q.a[U1]+1e-6&&center[U1]<q.b[U1]-1e-6&&center[V1]>q.a[V1]+1e-6&&center[V1]<q.b[V1]-1e-6&&(
+              (outer>q.a[ax]&&outer<q.b[ax])||
+              (abs((s?q.b[ax]:q.a[ax])-w)<1e-7&&bs.indexOf(q)<bs.indexOf(b))
+            )))continue;
             const a = i0 + j * m + i;
             (i + j) % 2 ? idx.push(a, a + 1, a + m, a + 1, a + m + 1, a + m) : idx.push(a, a + 1, a + m + 1, a, a + m + 1, a + m);
           }
@@ -487,14 +507,15 @@ function structDerive(p) {
   const sp = structSpan(p),
     G = sp.G,
     L = G.per ? sp.n * G.per : G.z1 - G.z0;
-  p._R = hypot(G.hw + 2.5, p.meta.inf ? 300 : L / 2) + 0.6;
+  p._R = hypot(G.boxes.reduce((m,b)=>Math.max(m,abs(b.a[0]),abs(b.b[0])),0), p.meta.inf ? 300 : L / 2+.4) + 0.6;
   p._hl = L / 2;
   let y = 0;
   if (Space.ground === 'meadow') {
     const q = G.rise ? [p.x + (sin(p.yaw) * L) / 2, p.z + (cos(p.yaw) * L) / 2] : [p.x, p.z];
     y = Hland(...q);
   } else if (Space.ground === 'cloud') y = cloudH(p.x, p.z) - 0.25;
-  p.y = y;
+  p._groundY=y;
+  p.y = Number.isFinite(p._assemblyY)?p._assemblyY:y;
 }
 const structs = () => Props.list.filter(isStruct);
 // 닿는 상자마다 부름: fn(상자, 마디 높이, 로컬x, 로컬z)
@@ -511,14 +532,29 @@ function nearBoxes(x, z, r, fn) {
       const o = cellOff(p, sp, k),
         lz = b - o[2];
       for (const q of sp.G.boxes)
-        if (a > q.a[0] - r && a < q.b[0] + r && lz > q.a[2] - r && lz < q.b[2] + r) if (fn(q, o[1], a, lz)) return true;
+        if (a > q.a[0] - r && a < q.b[0] + r && lz > q.a[2] - r && lz < q.b[2] + r) if (fn(q, o[1], a, lz, p, k)) return true;
       if (!sp.G.per) break;
     }
   }
   return false;
 }
-function structHit(x, z, f) {
-  return nearBoxes(x, z, 0.25, (q, y) => q.b[1] + y > f + 0.45 && q.a[1] + y < f + 1.25);
+function structPenetrations(x,z,f){
+  const out=new Map(),r=.25;
+  nearBoxes(x,z,r,(q,y,a,b,p,k)=>{
+    if(q.b[1]+y<=f+.45||q.a[1]+y>=f+1.25)return;
+    const d=Math.min(a-q.a[0]+r,q.b[0]+r-a,b-q.a[2]+r,q.b[2]+r-b);
+    if(d>1e-7)out.set(p.uid+':'+k+':'+structGeo(p).boxes.indexOf(q),d);
+  });
+  return out;
+}
+function structHit(x,z,f){return structPenetrations(x,z,f).size>0;}
+function structCeiling(x,z,from,to){
+  let h=to;
+  nearBoxes(x,z,.25,(q,y)=>{
+    const bottom=q.a[1]+y-1.25;
+    if(bottom>=from-.001&&bottom<h&&q.b[1]+y>from+1.25)h=bottom;
+  });
+  return h;
 }
 function structTop(x, z, f, base) {
   let t = base;
@@ -529,16 +565,17 @@ function structTop(x, z, f, base) {
   return t;
 }
 // 지붕 아래인지: 0~1
-function insideOf(x, z) {
+function insideOf(x, z, feet=HY) {
+  const matches=[];
   for (const p of Props.list) {
     if (!isStruct(p)) continue;
     const sp = structSpan(p),
       G = sp.G;
-    if (!G.roof) continue;
+    if (!G.roof || feet<p.y-.3 || feet>=p.y+G.h) continue;
     const [a, b] = toLocal(p, x, z);
-    if (abs(a) < G.hw && (p.meta.inf || (G.per ? abs(b) < p._hl : b > G.z0 && b < G.z1))) return p;
+    if (abs(a) < G.hw && (p.meta.inf || (G.per ? abs(b) < p._hl : b > G.z0 && b < G.z1))) matches.push(p);
   }
-  return null;
+  return matches.sort((a,b)=>b.y-a.y||String(a.meta.sid).localeCompare(String(b.meta.sid)))[0]||null;
 }
 // 카메라가 벽을 뚫지 않게: 정령 쪽에서 카메라 쪽으로 쏴서 처음 막히는 거리
 function structRay(o, d, max) {
@@ -816,10 +853,11 @@ function eachCell(p, fn, cull) {
   for (let k = Math.max(c0, mid - lim); k <= Math.min(c1, mid + lim); k++) if (see(k)) fn(sp, cellOff(p, sp, k), k);
 }
 function drawStructs(mir) {
-  const a = structs();
+  const a = structs().sort((a,b)=>String(a.meta.sid).localeCompare(String(b.meta.sid)));
   if (!a.length) return;
   const l = spUse('box', mir);
-  for (const p of a) {
+  for (const [i,p] of a.entries()) {
+    if(l.depthBias)g.uniform1f(l.depthBias,i*0.00000035);
     const G = structGeo(p),
       q = structLight(p, G, SP_PAL.BL);
     g.bindVertexArray(q.vao);

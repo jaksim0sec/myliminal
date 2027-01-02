@@ -68,8 +68,8 @@ function landAt(x, z) {
   return t && !t.stale ? tileH(t, x, z) : H(x, z);
 }
 // 발 디딜 높이: 땅과 구조물 윗면 중 지금 발에서 올라설 수 있는 가장 높은 곳
-function floorAt(x, z) {
-  return structTop(x, z, HY, landAt(x, z));
+function floorAt(x, z, feet=HY) {
+  return structTop(x, z, feet, landAt(x, z));
 }
 function* plantJob(tile) {
   seed = Math.imul(tile.i, 35671) ^ Math.imul(tile.j, 104729) ^ 61 ^ (TerrainTheme.id==="meadow" ? 0 : TerrainTheme.seed);

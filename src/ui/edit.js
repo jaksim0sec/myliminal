@@ -122,6 +122,7 @@ Object.assign(PROP_UI, {
     scat,
   ],
 });
+for(const k of ["hall","room","stair"]) PROP_UI[k].unshift({type:"act",icon:"link",label:"결합 해제",show:p=>!!p.meta.joint,fn:assemblyDetach});
 for (const [k, l] of [
   ['letter', '편지'],
   ['antenna', '안테나'],

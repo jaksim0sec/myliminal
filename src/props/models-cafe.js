@@ -997,7 +997,11 @@ function propToLocal(o, x, z) {
 }
 // 끌어서 옮기기. 작은 것은 테이블 위로 올라가고, 나머지는 서로 겹치지 않게 비켜남
 function moveProp(p, x, z) {
-  if (isStruct(p)) return Props.update(p, planSnap(p, x, z));
+  if(isStruct(p)){
+    const root=assemblyRoot(p);
+    if(root!==p)return assemblyMoveRoot(p,x,z);
+    Props.update(p,planSnap(p,x,z));assemblyCommit(p);return p;
+  }
   const t = topUnder(p, x, z);
   if (t) return Props.update(p, { x, z, h: t.y - H(x, z) });
   if (PropTypes.get(p.type).small && p.h) p.h = 0;

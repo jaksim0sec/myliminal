@@ -38,7 +38,7 @@ function assistFrame(dt) {
   }
   // 구역 끝에 가까워지면 경계선이 드러남
   const p = a ? a.prop || { x: X, z: Z } : act || Build.stroke ? Edit.sel || (Build.stroke && Build.stroke.p) : null,
-    d = p ? hypot(p.x - ZONE.x, p.z - ZONE.z) : 0,
+    d = p ? Math.max(abs(p.x-ZONE.x),abs(p.z-ZONE.z)) : 0,
     to = p ? smooth(ZONE.r - 7, ZONE.r - 1.5, d) : 0;
   ringK = lerp(ringK, to, 1 - Math.exp(-dt * 9));
   if (ringK < 0.02) {
@@ -49,8 +49,9 @@ function assistFrame(dt) {
     pen = false;
   for (let i = 0; i <= 96; i++) {
     const t = (i / 96) * T,
-      x = ZONE.x + sin(t) * ZONE.r,
-      z = ZONE.z + cos(t) * ZONE.r,
+      k=ZONE.r/Math.max(abs(sin(t)),abs(cos(t))),
+      x = ZONE.x + sin(t) * k,
+      z = ZONE.z + cos(t) * k,
       q = project([x, Math.max(H(x, z), -0.46) + 0.05, z]);
     if (!q || q.y < -400 || q.y > innerHeight + 400 || abs(q.x) > 4000) {
       pen = false;
