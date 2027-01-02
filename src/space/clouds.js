@@ -272,13 +272,14 @@ function setSpace(o, quiet) {
 function groundReset() {
   flatUpdate();
   for (const p of Props.list) propDerive(p);
+  assemblyResolve();
   bakedOff = [99, 99];
   HY = floorAt(X, Z);
 }
 const spaceDump = () =>
-  Space.ground === 'meadow' && Space.cov === COV0 && !Space.moon
+  TerrainTheme.id === 'meadow' && Space.ground === 'meadow' && Space.cov === COV0 && !Space.moon
     ? []
-    : [{ id: 'space', x: 0, y: 0, m: { v: 2, g: Space.ground, c: r3(Space.cov), n: Space.moon } }];
+    : [{ id: 'space', x: 0, y: 0, m: { v: 2, g: Space.ground, c: r3(Space.cov), n: Space.moon, th: TerrainTheme.id, tv:1 } }];
 function spaceCells() {
   const cr = document.getElementById('cloudRange');
   if (cr && document.activeElement !== cr) cr.value = Space.cov;
@@ -292,7 +293,7 @@ function flatUpdate() {
   FLATS = [];
   if (Space.ground === 'meadow')
     for (const p of structs()) {
-      if (p._drag && !p._rise) continue;
+      if ((p._drag && !p._rise)||p.y>p._groundY+.38) continue;
       const G = structGeo(p);
       FLATS.push({
         x: p.x,
@@ -322,6 +323,7 @@ function flatUpdate() {
   return true;
 }
 function flatH(x, z, y) {
+  let weighted=0,weight=0,blend=0;
   for (const q of FLATS) {
     const dx0 = x - q.x,
       dz0 = z - q.z,
@@ -329,9 +331,9 @@ function flatH(x, z, y) {
       b = abs(q.sn * dx0 + q.cs * dz0) - q.hl;
     if (a > q.f || b > q.f) continue;
     const d = hypot(Math.max(a, 0), Math.max(b, 0));
-    if (d < q.f) y = lerp(q.y, y, smooth(0, q.f, d));
+    if(d<q.f){const w=1-smooth(0,q.f,d);weighted+=q.y*w;weight+=w;blend=Math.max(blend,w);}
   }
-  return y;
+  return weight?lerp(y,weighted/weight,blend):y;
 }
 
 function spaceUpdate(dt) {
@@ -347,7 +349,7 @@ function spaceUpdate(dt) {
   Space.cut = UI.editMode ? lerp(Space.cut, 1.35, 1 - Math.exp(-dt * 7)) : Space.cut > 12 ? 50 : Space.cut + dt * 9;
   bigK = lerp(bigK, Clouds.ready ? 1 : 0, e * 0.5);
   moonK = lerp(moonK, Space.moon, e);
-  FOC = lerp(2.67, 1.72, Space.inK * Space.inK * (3 - 2 * Space.inK));
-  const f = floorAt(X, Z);
+  FOC = typeof hd!=='undefined'&&hd?.cam ? hd.cam.FOC : lerp(2.67, 1.72, Space.inK * Space.inK * (3 - 2 * Space.inK));
+  const f = !Jump.air&&walkSurface?.x===X&&walkSurface?.z===Z?walkSurface.y:floorAt(X,Z);
   if (!jumpStep(f, dt)) HY = abs(f - HY) > 1.2 ? f : lerp(HY, f, 1 - Math.exp(-dt * 17));
 }

@@ -115,6 +115,8 @@ try {
     await A.wait(900);
     await A.tap('#meGo', 2500);
     assert.equal(await A.run('First.on'), false);
+    await A.until('ThemeUI.on');
+    await A.tap('#themeConfirm', 1300);
   });
   await step('튜토리얼: 걷기 → 둘러보기 → 꾸미기 → 놓기 → 완료 → 공유', async () => {
     const at = k => A.until(`Coach.steps&&Coach.steps[Coach.i].k==="${k}"&&coachEl.classList.contains("on")`);

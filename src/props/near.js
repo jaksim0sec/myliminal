@@ -39,6 +39,10 @@ function nearWhat(p) {
       : { icon: '', text: Cairn.n ? `손님이 얹은 돌 ${Cairn.n}개` : '손님이 돌을 얹고 가는 곳', h: 1.12 };
   if (p.type === 'easel' || p.type === 'mural')
     return p.meta.img && !p._live ? { icon: 'pic', text: p.meta.tn || '크게 보기', h: 2.02, go: () => picOpen(p) } : null;
+  if(p.type==='wish-rail') {
+    const n=WishState.counts.get(p.meta.fid);
+    return {icon:'mail',text:n===undefined?'소원 자물쇠':n+' / '+WISH_CAP+' · 소원 자물쇠',h:1.48,go:()=>wishOpen(p)};
+  }
   if (p.type === 'locks')
     return { icon: 'mail', text: WORLD.guest ? '자물쇠에 편지 걸기' : '편지함', h: 1.4, go: () => (WORLD.guest ? penOpen() : boxOpen()) };
   if (p.type === 'mailbox')
@@ -49,6 +53,7 @@ function nearWhat(p) {
     const to = doorTo(p);
     return to && { icon: to.out ? 'out' : 'door', text: to.name, h: 2.3, go: () => doorGo(p) };
   }
+  if(WORLD.official&&['stone-gate','park-bench','park-lamp','garden-pine','greenhouse','table','pool','blossom','plaza-paving'].includes(p.type))return {icon:'pic',text:PropTypes.get(p.type).name,h:Math.min(2,PropTypes.get(p.type).height),go:()=>worldAssetOpen(p)};
   return tvOf(p) ? { icon: 'tv', text: p.meta.vt || '영상 보기', h: 1.15, go: () => tvOpen(p) } : null;
 }
 near.onclick = () => {

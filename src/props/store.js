@@ -13,16 +13,14 @@
 // 꾸미는 구역: 태양 그림자맵이 덮는 범위 안쪽. 바깥은 시드로 생성되는 자연(저장 안 함)
 const ZONE = { x: 0, z: -12, r: 26 };
 const APP_TITLE = document.title,
-  WORLD = { wild: true, saveKey: 'meadow-world-v3' };
+  WORLD = { official: location.pathname === '/world/main', wild: location.pathname !== '/world/main', saveKey: 'meadow-world-v3' };
 const r3 = v => Math.round(v * 1000) / 1000;
 function inZone(x, z) {
-  return hypot(x - ZONE.x, z - ZONE.z) <= ZONE.r;
+  return Math.max(abs(x - ZONE.x), abs(z - ZONE.z)) <= ZONE.r;
 }
 function clampZone(x, z) {
-  const d = hypot(x - ZONE.x, z - ZONE.z);
-  if (d <= ZONE.r) return [x, z];
-  const k = ZONE.r / d;
-  return [ZONE.x + (x - ZONE.x) * k, ZONE.z + (z - ZONE.z) * k];
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return [ZONE.x, ZONE.z];
+  return [clamp(x,ZONE.x-ZONE.r,ZONE.x+ZONE.r),clamp(z,ZONE.z-ZONE.r,ZONE.z+ZONE.r)];
 }
 const envDump = () => ({
   rt: 1,
@@ -65,17 +63,24 @@ const Props = {
       type,
       x,
       z,
-      h: o.h ?? def.h0 ?? 0,
-      yaw: o.yaw || 0,
+      h: Number.isFinite(o.h)?o.h:(def.h0??0),
+      yaw: Number.isFinite(o.yaw)?o.yaw:0,
       s: 1,
       meta: Object.assign({}, def.meta, o.meta),
       wild: false,
       _seed: hashI(this._uid * 7 + 3, 991),
     };
-    p.s = clamp(o.s ?? 1, def.scale[0], def.scale[1]);
+    p.s = clamp(Number.isFinite(o.s)?o.s:1, def.scale[0], def.scale[1]);
+    if(isStruct(p)){
+      normalizeStructMeta(p);
+      if(!/^[a-f0-9]{24}$/.test(p.meta.sid||'')||this.list.some(q=>q!==p&&q.meta.sid===p.meta.sid)){
+        p.meta.sid=assemblyId();delete p.meta.joint;
+      }
+    }
     if (def.init) def.init(p);
     propDerive(p);
     this.list.push(p);
+    if(isStruct(p)&&!this._loading)assemblyResolve();
     propTouchShadow(p);
     this._emit('add', p);
     return p;
@@ -90,15 +95,21 @@ const Props = {
       if (!def) throw Error('알 수 없는 소품: ' + patch.type);
       p.type = patch.type;
       p.meta = Object.assign({}, def.meta);
+      if(def.init) def.init(p);
     }
     const def = PropTypes.get(p.type),
       on = def.top ? ridersOf(p) : null;
-    if (patch.x !== undefined || patch.z !== undefined) [p.x, p.z] = clampZone(patch.x ?? p.x, patch.z ?? p.z);
-    if (patch.h !== undefined) p.h = Math.max(0, patch.h);
-    if (patch.yaw !== undefined) p.yaw = wrapA(patch.yaw);
-    if (patch.s !== undefined) p.s = clamp(patch.s, def.scale[0], def.scale[1]);
-    if (patch.meta) Object.assign(p.meta, patch.meta);
+    if (Number.isFinite(patch.x) || Number.isFinite(patch.z)) [p.x, p.z] = clampZone(Number.isFinite(patch.x)?patch.x:p.x, Number.isFinite(patch.z)?patch.z:p.z);
+    if (Number.isFinite(patch.h)) p.h = Math.max(0, patch.h);
+    if (Number.isFinite(patch.yaw)) p.yaw = wrapA(patch.yaw);
+    if (Number.isFinite(patch.s)) p.s = clamp(patch.s, def.scale[0], def.scale[1]);
+    if (patch.meta) {
+      const m = isStruct(p) ? Object.fromEntries(Object.entries(patch.meta).filter(([k,v])=>!(k in sMeta[p.type])||typeof sMeta[p.type][k]!=='number'||Number.isFinite(v))) : patch.meta;
+      Object.assign(p.meta,m);
+    }
+    if(isStruct(p)) normalizeStructMeta(p);
     propDerive(p);
+    if(isStruct(p)&&!this._loading)assemblyResolve();
     if (on && on.length) ride(p, on);
     propTouchShadow(p);
     this._emit('update', p);
@@ -110,6 +121,7 @@ const Props = {
     const p = this.list[i],
       on = PropTypes.get(p.type).top ? ridersOf(p) : [];
     this.list.splice(i, 1);
+    if(isStruct(p))assemblyResolve();
     for (const { q } of on) this.update(q, { h: 0 });
     wallFree(p);
     propTouchShadow(p);
@@ -145,8 +157,10 @@ const Props = {
     const sp = (data || []).find(d => d.id === 'space');
     {
       const m = (sp && sp.m) || {};
+      themeTerrain(m.th || 'meadow');
       setSpace({ g: m.g || 'meadow', c: m.v === 2 ? m.c : COV0, n: m.n || 0 }, true);
     }
+    this._loading=true;
     for (const d of data || []) {
       if (d.id === 'space') continue;
       if (d.id === 'path') {
@@ -160,10 +174,11 @@ const Props = {
       const p = this.add(d.id, d.x, d.y, { h: d.z || 0, yaw: d.r || 0, s: d.s ?? 1, meta: d.m });
       p._fresh = false;
     }
+    this._loading=false;assemblyResolve();
     trailRedraw();
   },
   save() {
-    if (WORLD.guest) return;
+    if (WORLD.guest || WORLD.themePending) return;
     try {
       localStorage.setItem(WORLD.saveKey, JSON.stringify({ v: 1, at: Date.now(), props: this.dump(), env: envDump() }));
     } catch (_) {}
@@ -175,7 +190,9 @@ const Props = {
       saved = JSON.parse(localStorage.getItem(WORLD.saveKey) || 'null');
     } catch (_) {}
     if (WORLD.guest) saved = null;
+    WORLD.themePending = !WORLD.guest && !homeMine() && !saved;
     if (Net.world) saved = { v: 1, props: Net.world.props || [], env: Net.world.env };
+    if (WORLD.official) { saved={v:1,props:plazaLayout(),env:{rt:1,flow:"0",hour:17.25}}; WORLD.themePending=false; }
     if (saved && saved.v === 1) this.load(saved.props);
     else {
       this.load(starterLayout());

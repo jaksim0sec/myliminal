@@ -45,7 +45,7 @@ async function wardrobe(gl) {
     if (L.bgScene) gl.uniform1i(L.bgScene, 9);
     if (L.faceTex) gl.uniform1i(L.faceTex, 14);
   }
-  const parts = await assetJson('head/parts.json');
+  const parts = await headPartsReady || await assetJson('head/parts.json');
   const vs = `attribute vec3 p,n;attribute float accAO;varying float accessoryAO;uniform float yaw,pitch,scale,aspect,offset,material,detail;varying vec3 normal,obj,viewP;float cottonLoft(vec3 p){float a=sin(p.x*25.+1.4*sin(p.z*13.))*sin(p.y*27.+1.2*sin(p.x*14.))*sin(p.z*25.+sin(p.y*15.));float b=sin(p.x*49.+sin(p.y*18.))*sin(p.y*46.+sin(p.z*24.))*sin(p.z*51.);return .018+.021*a+.006*b;}vec3 rot(vec3 v){float a=cos(yaw),b=sin(yaw);v=vec3(a*v.x+b*v.z,v.y,-b*v.x+a*v.z);a=cos(pitch);b=sin(pitch);return vec3(v.x,a*v.y-b*v.z,b*v.y+a*v.z);}uniform float foc;void main(){vec3 q=p; if(material>6.5&&material<7.5){q+=normalize(n)*cottonLoft(p)*detail;}vec3 v=rot(q+vec3(offset,0.,0.));normal=rot(n);obj=p;viewP=v;accessoryAO=accAO;vec3 eye=v*.307+pivot.xyz;float dep=-eye.z;gl_Position=vec4(eye.x*foc/aspect,eye.y*foc,dep*1.000533-.16004,dep);}`;
   const fs = `#extension GL_OES_standard_derivatives : enable
 precision highp float;
@@ -620,7 +620,7 @@ else{col=base*(.55+.52*ndl+.14*nf)*(.97+.03*max(dot(NN,V),0.))+vec3(brdf*ndl*.08
       for (const k of fl) gl.disableVertexAttribArray(k);
     }
   }
-  await Promise.race([selectAccessory(Look.hat), new Promise(r => setTimeout(r, 2500))]);
+  // Accessories load after the first playable frame; the base spirit is already complete.
   const sdv = `attribute vec3 p;uniform float yaw,pitch,offset;uniform vec3 csX,csY,csZ,csC,csS;vec3 rot(vec3 v){float a=cos(yaw),b=sin(yaw);v=vec3(a*v.x+b*v.z,v.y,-b*v.x+a*v.z);a=cos(pitch);b=sin(pitch);return vec3(v.x,a*v.y-b*v.z,b*v.y+a*v.z);}void main(){vec3 v=rot(p+vec3(offset,0.,0.));vec3 eye=v*.307+pivot.xyz;vec3 d=eye-csC;gl_Position=vec4(dot(d,csX)*csS.x,dot(d,csY)*csS.y,dot(d,csZ)*csS.z,1.);}`;
   const sp = gl.createProgram();
   gl.attachShader(sp, shader(gl.VERTEX_SHADER, sdv));

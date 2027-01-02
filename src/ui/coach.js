@@ -78,7 +78,7 @@ function coachEnd() {
 document.getElementById('coachX').onclick = coachEnd;
 // 걷는 법은 내 공간에서든 남의 공간에서든 한 번 익혔으면 다시 묻지 않음
 const coachKnows = () => !!jget('coach-walked', 0);
-const coachBusy = () => coverOn() || Visit.on || panelOpen || Sheets.id || Song.open || Cam.on || still() || First.on;
+const coachBusy = () => WORLD.themePending || coverOn() || Visit.on || panelOpen || Sheets.id || Song.open || Cam.on || still() || First.on;
 function coachFrame(dt) {
   if (!Coach.steps) return;
   const s = Coach.steps[Coach.i];

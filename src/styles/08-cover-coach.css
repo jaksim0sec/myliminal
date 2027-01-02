@@ -12,7 +12,7 @@
   text-align: center;
   background:#85bbcd;
   isolation:isolate;
-  transition:opacity .85s ease;
+  transition:opacity .42s ease;
 }
 #load:not(.bad)::before {
   content:"";

@@ -13,7 +13,8 @@ try {
 function coverOff() {
   if (cover.classList.contains('off') || cover.classList.contains('bad')) return;
   cover.classList.add('off');
-  setTimeout(() => (cover.style.display = 'none'), 1100);
+  performance.mark('myliminal:first-scene');
+  setTimeout(() => (cover.style.display = 'none'), 480);
 }
 const coverOn = () => cover.style.display !== 'none' && !cover.classList.contains('off');
 // 못 여는 경우: 까만 화면 대신 할 수 있는 일을 알려 줌
@@ -38,3 +39,12 @@ function coverBad(text, again) {
   };
   cover.replaceChildren(p, b);
 }
+
+// Begin network work before WebGL programs and procedural meshes compile.
+const earlyWorld=(()=>{
+  const n=document.querySelector('meta[name="w"]')?.content;
+  if(!n||n==='@main')return null;
+  let mine=false;try{const h=JSON.parse(localStorage.getItem('meadow-home-v1')||'{}');mine=h.name===n&&(h.own||h.key);}catch(_){}
+  return fetch('/api/w/'+encodeURIComponent(n)+(mine?'':'?v=1'),{signal:AbortSignal.timeout(12000)})
+    .then(async r=>({ok:r.ok,code:r.status,j:await r.json().catch(()=>({}))})).catch(()=>({ok:false,code:0,j:{}}));
+})();

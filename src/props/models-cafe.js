@@ -983,12 +983,12 @@ function topUnder(p, x, z) {
   for (const o of Props.list) {
     const t = PropTypes.get(o.type).top;
     if (!t || o === p) continue;
-    const [lx, lz] = toLocal(o, x, z);
+    const [lx, lz] = propToLocal(o, x, z);
     if (abs(lx) < t.hw && abs(lz) < t.hd) return { o, y: o.y + t.y * o.s };
   }
   return null;
 }
-function toLocal(o, x, z) {
+function propToLocal(o, x, z) {
   const dx = x - o.x,
     dz = z - o.z,
     cs = cos(o.yaw),
@@ -997,7 +997,11 @@ function toLocal(o, x, z) {
 }
 // 끌어서 옮기기. 작은 것은 테이블 위로 올라가고, 나머지는 서로 겹치지 않게 비켜남
 function moveProp(p, x, z) {
-  if (isStruct(p)) return Props.update(p, planSnap(p, x, z));
+  if(isStruct(p)){
+    const root=assemblyRoot(p);
+    if(root!==p)return assemblyMoveRoot(p,x,z);
+    Props.update(p,planSnap(p,x,z));assemblyCommit(p);return p;
+  }
   const t = topUnder(p, x, z);
   if (t) return Props.update(p, { x, z, h: t.y - H(x, z) });
   if (PropTypes.get(p.type).small && p.h) p.h = 0;
@@ -1010,7 +1014,7 @@ function ridersOf(o) {
     .filter(q => q !== o && q.h > 0.05 && PropTypes.get(q.type).small)
     .map(q => [q, topUnder(q, q.x, q.z)])
     .filter(([, t]) => t && t.o === o)
-    .map(([q]) => ({ q, l: toLocal(o, q.x, q.z), a: q.yaw - o.yaw }));
+    .map(([q]) => ({ q, l: propToLocal(o, q.x, q.z), a: q.yaw - o.yaw }));
 }
 function ride(o, list) {
   const t = PropTypes.get(o.type).top,

@@ -4,6 +4,7 @@ let seed = 77,
   { sin, cos, abs, hypot, PI } = Math,
   T = 2 * PI;
 
+const TerrainTheme = {id:'meadow',seed:77};
 // Terrain: biome masks decide plains, rolling hills, ridged slopes and mesas; lakes carve basins.
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)),
   lerp = (a, b, t) => a + (b - a) * t;
@@ -31,6 +32,7 @@ function fbm(x, z) {
 const shore = x => -31 + 0.72 * sin(x * 0.52);
 const LAKE_FAR = 260; // 호수는 시작 지점에서 북쪽으로 약 290m. 셰이더 lakeSDF의 260.과 같은 값
 function lake(x, z) {
+  if (TerrainTheme.id === "lake") return hypot(x*.84,z+36)-23 + 1.1*sin(x*.3+z*.11);
   z += LAKE_FAR;
   let d =
     hypot(x * 0.8, z + 195) -
@@ -72,6 +74,15 @@ let FLATS = [];
 function Hland(x, z) {
   const bank = lake(x, z);
   let y = Hraw(x, z, bank);
+  const near = 1-smooth(30,75,hypot(x,z+12));
+  if(TerrainTheme.id==='plaza') {
+    const hill0=.25 + 2.6*smooth(5,-21,z)+.12*cos(x*.13);
+    const terrace=(1-smooth(13.5,19,abs(x)))*smooth(-18.5,-20.5,z)*smooth(-32,-30,z);
+    const hill=lerp(hill0,2.85,terrace);
+    y=lerp(y,hill,near);
+  } else if(TerrainTheme.id==='garden') y=lerp(y,.35+.24*sin(x*.16)*sin(z*.12),near);
+  else if(TerrainTheme.id==='winter') y=lerp(y,.55+.8*fbm(x*.07+12,z*.07-4),near);
+  else if(TerrainTheme.id==='lake') y=lerp(y,.32+.25*fbm(x*.08,z*.08),near);
   y = lerp(y, -0.25, smooth(6, 0.5, bank) * 0.7);
   if (bank < 1.5) {
     let under = -0.46 - (0.2 + 3.3 * smooth(-1, 34, -bank) + 0.45 * noise(x * 0.18, z * 0.18) * smooth(0, 10, -bank));

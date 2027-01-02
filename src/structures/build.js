@@ -4,6 +4,15 @@ const sMeta = {
   room: { w: 2.75, h: 3.6, l: 8, m: 0, sd: 0 },
   stair: { w: 2, h: 6, m: 2, sd: 0, n: 1, inf: false },
 };
+// Reject non-finite persisted dimensions before generating geometry.
+function normalizeStructMeta(p){
+  const m=p.meta,d=sMeta[p.type];
+  for(const k of ['w','h','l','n','sd','m'])if(k in d&&!Number.isFinite(m[k]))m[k]=d[k];
+  m.w=clamp(m.w,p.type==='room'?1.3:1.1,p.type==='room'?5.5:4.5);
+  m.h=clamp(m.h,2.3,p.type==='room'?7:6.5);
+  if(p.type==='room')m.l=clamp(m.l,4,18);
+  else m.n=clamp(Math.round(m.n),1,p.type==='stair'?5:8);
+}
 for (const [id, name, tn] of [
   ['hall', '복도', 2],
   ['room', '방', 1],
@@ -99,6 +108,7 @@ function buildMove(a, e) {
     s.p._drag = true;
     s.p._sink = -(s.p.meta.h - 1);
   } else Props.update(s.p, f);
+  Props.update(s.p,planSnap(s.p,f.x,f.z,f.yaw));
 }
 function buildCancel() {
   const s = Build.stroke;
@@ -125,6 +135,8 @@ function buildUp(a, e) {
     s.p._sink = -(s.p.meta.h - 1);
   }
   Build.stroke = null;
+  if(!s.p._snap)Props.update(s.p,planSnap(s.p,s.p.x,s.p.z,s.p.yaw));
+  assemblyCommit(s.p);
   s.p._drag = true;
   s.p._rise = performance.now();
   Space.dirty = true;

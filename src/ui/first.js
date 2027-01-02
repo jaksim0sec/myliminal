@@ -31,6 +31,7 @@ function firstDone() {
   First.on = false;
   document.body.classList.remove('first');
   setLook({});
+  if(WORLD.themePending) themeOpen();
 }
 document.getElementById('meGo').onclick = () => setPanel(false);
 document.getElementById('camBtn').onclick = () => setCam(true);
@@ -40,6 +41,7 @@ function guestSheet() {
   document.getElementById('gT').textContent = spaceName();
   document.getElementById('gD').textContent = (WORLD.preview ? Home.desc : w.desc) || '';
   logSee();
+  if(WORLD.official){worldMenuOpen();return;}
   document.getElementById('gRep').style.display = Net.on && !WORLD.preview ? '' : 'none';
   openSheet('keyIn');
 }

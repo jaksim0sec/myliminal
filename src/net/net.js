@@ -19,7 +19,7 @@ const jget = (k, d) => {
     }
   };
 // own: 이 기기가 서버 쿠키로 로그인돼 있음. 그때부터 열쇠는 이 기기에 적어 두지 않음 (key는 이번에 켠 동안만)
-const Home = Object.assign({ name: '', key: '', own: 0, title: '', desc: '', index: false, cover: '', bell: false }, jget(HOME_KEY, {})),
+const Home = Object.assign({ name: '', key: '', own: 0, title: '', desc: '', index: false, discover: false, cover: '', bell: false }, jget(HOME_KEY, {})),
   homeWrite = () => jset(HOME_KEY, { ...Home, key: Home.own ? '' : Home.key }),
   homeMine = () => !!(Home.name && (Home.key || Home.own)),
   homeSave = () => {
@@ -50,6 +50,7 @@ const worldBody = () => ({
   title: Home.title,
   desc: Home.desc,
   index: !!Home.index,
+  discover: !!Home.discover,
   cover: Home.cover || '',
   at: Date.now(),
 });
@@ -207,6 +208,13 @@ function homeAgain() {
 }
 async function netBoot() {
   if (!Net.on) return;
+  if(WORLD.official){
+    WORLD.guest=true;WORLD.tz='Asia/Seoul';
+    Net.world={title:'새해의 언덕',desc:'2027년, 소원을 하나 걸고 가세요.',props:[]};
+    homeFind().catch(()=>{});
+    return;
+  }
+  const first=typeof earlyWorld!=='undefined'?earlyWorld:null;
   await homeFind();
   if (!Net.name) {
     if (homeMine()) {
@@ -217,13 +225,14 @@ async function netBoot() {
   }
   const mine = Home.name === Net.name && homeMine();
   try {
-    const r = await api('GET', wpath() + (mine ? '' : '?v=1'));
+    const r = first ? await first : await api('GET', wpath() + (mine ? '' : '?v=1'));
     if (r.ok) Net.world = r.j;
     else if (r.code === 404) {
       Net.missing = true;
     }
   } catch (_) {}
   if (!mine) WORLD.guest = true;
+  if (!Net.world && !Net.missing) throw Error('space request failed');
   if (Net.world) {
     const w = Net.world;
     WORLD.tz = mine ? '' : w.tz;
@@ -233,7 +242,7 @@ async function netBoot() {
     Net.at = w.at || 0;
     Net.fresh = true;
     if (mine) {
-      for (const k of ['title', 'desc', 'index', 'cover']) if (w[k] !== undefined) Home[k] = w[k];
+      for (const k of ['title', 'desc', 'index', 'discover', 'cover']) if (w[k] !== undefined) Home[k] = w[k];
       homeSave();
       const loc = jget(WORLD.saveKey, null);
       if (loc && loc.at > w.at) {
@@ -336,7 +345,7 @@ function keyImage() {
 }
 const homeURL = short => {
   const o = Net.on ? location.origin : 'https://내주소';
-  return (short ? o.replace(/^https?:\/\//, '') : o) + '/' + (Net.name || Home.name);
+  return (short ? o.replace(/^https?:\/\//, '') : o) + (WORLD.official?'/world/main':'/' + (Net.name || Home.name));
 };
 async function copyText(t, msg) {
   try {

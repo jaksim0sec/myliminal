@@ -18,6 +18,8 @@ function frame(ms) {
   spotFrame(dt);
   netFrame(dt);
   nearFrame();
+  wishFrame(ms);
+  worldUiFrame(ms);
   coachFrame(dt);
   ltbFrame();
   hereFrame(dt);

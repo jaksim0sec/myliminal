@@ -42,6 +42,7 @@ function planFrame(dt) {
     if (dkSize.textContent !== t) dkSize.textContent = t;
   }
   planLabels();
+  joinGuideFrame();
 }
 const m1 = x => (Math.round(x * 10) / 10).toString();
 // 옆에 붙은 덩어리까지 포함한 바깥 반폭
@@ -135,33 +136,20 @@ function planLabels() {
   }
 }
 // 벽이 아니라 안쪽 바닥을 잡아도 그 구조물이 잡힘. 고른 것이 먼저
-function planPick(x, y) {
-  const h = rayGround(x, y);
-  if (!h) return null;
-  const a = structs();
-  if (Edit.sel && isStruct(Edit.sel)) a.unshift(Edit.sel);
-  return (
-    a.find(p => {
-      const [u2, w] = toLocal(p, h.x, h.z);
-      return abs(u2) < outW(p) + 0.2 && abs(w) < (p.meta.inf ? 14 : p._hl + 0.3);
-    }) || null
-  );
+function planPick(x,y){
+  const ray=camRay(x,y),hits=[];
+  for(const p of structs()){
+    const hit=resizePlaneHit(ray,p.y+(p.type==='stair'?structGeo(p).rise*(p.meta.n||1)*.5:0));
+    if(!hit)continue;
+    const [u,v]=toLocal(p,...hit);
+    if(abs(u)<outW(p)+.2&&abs(v)<(p.meta.inf?14:p._hl+.3)){
+      hits.push([p,hypot(hit[0]-ray.o[0],hit[1]-ray.o[2])]);
+    }
+  }
+  return hits.sort((a,b)=>a[1]-b[1]||String(a[0].meta.sid).localeCompare(String(b[0].meta.sid)))[0]?.[0]||null;
 }
 // ---------- 드나드는 곳: [옆, 앞뒤, 바깥쪽 방향(옆,앞뒤), 반폭] — 구조물 좌표 ----------
-function doorsOf(p) {
-  const G = structGeo(p),
-    L = p._hl;
-  return p.type === 'room'
-    ? G.doors
-    : p.type === 'stair'
-      ? [[0, L, 0, 1, G.hw]]
-      : p.meta.inf
-        ? []
-        : [
-            [0, L, 0, 1, G.hw],
-            [0, -L, 0, -1, G.hw],
-          ];
-}
+function doorsOf(p){return assemblyPorts(p);}
 const toWorld = (p, a, b) => {
   const cs = cos(p.yaw),
     sn = sin(p.yaw);
@@ -241,53 +229,65 @@ function placeStruct(id, at) {
   } catch (_) {}
   editSelect(p);
   planFit(p);
-  hintOnce('plan', '끌어서 옮기고, 흰 손잡이로 크기를 바꿔요');
+  hintOnce('plan', '입구 가까이 끌면 방향과 높이가 맞춰져 결합돼요.');
   return p;
 }
 // 끌 때: 반 칸씩 + 입구끼리 가까우면 방향까지 맞춰서 딱 이어 붙임
-function planSnap(p, x, z) {
-  x = Math.round(x * 2) / 2;
-  z = Math.round(z * 2) / 2;
-  let best = null,
-    bd = 1.7;
-  for (const d of doorsOf(p)) {
-    const cs = cos(p.yaw),
-      sn = sin(p.yaw),
-      px = x + cs * d[0] + sn * d[1],
-      pz = z - sn * d[0] + cs * d[1],
-      oa = Math.atan2(cs * d[2] + sn * d[3], -sn * d[2] + cs * d[3]);
-    for (const q of structs()) {
-      if (q === p) continue;
-      for (const e of doorsOf(q)) {
-        const [ex, ez] = toWorld(q, e[0], e[1]),
-          k = hypot(ex - px, ez - pz);
-        if (k > bd) continue;
-        const c1 = cos(q.yaw),
-          s1 = sin(q.yaw),
-          ea = Math.atan2(c1 * e[2] + s1 * e[3], -s1 * e[2] + c1 * e[3]),
-          dy = wrapA(ea + PI - oa);
-        if (abs(dy) > 0.8) continue;
-        bd = k;
-        const ny = wrapA(p.yaw + dy),
-          c2 = cos(ny),
-          s2 = sin(ny);
-        best = { yaw: ny, x: ex - c2 * d[0] - s2 * d[1], z: ez + s2 * d[0] - c2 * d[1] };
-      }
+function planSnap(p,x,z,yaw=p.yaw){
+  const best=assemblyCandidate(p,x,z,yaw);
+  if(best&&!p._snap)try{navigator.vibrate?.(10);}catch(_){}
+  if(best)p._snap=best;
+  p._align=null;
+  if(best)return {x:best.pose.x,z:best.pose.z,yaw:best.pose.yaw};
+  // Align parallel edges without requiring the user to manually dial every angle.
+  let aligned=yaw,err=.13,target=null;
+  for(const q of structs())if(q!==p&&hypot(q.x-x,q.z-z)<q._R+p._R+3){
+    const a=q.yaw+Math.round(wrapA(yaw-q.yaw)/(PI/2))*PI/2,d=abs(wrapA(a-yaw));
+    if(d<err){err=d;aligned=a;target=q;}
+  }
+  [x,z]=clampZone(Math.round(x*2)/2,Math.round(z*2)/2);
+  const pose=assemblyGroundPose(p,x,z,wrapA(aligned)),list=structs();
+  if(assemblyClash(p,pose,p,list)&&!assemblyClash(p,p,p,list)){
+    p._align={blocked:true,from:[p.x,p.y+.1,p.z],to:[x,pose.y+.1,z]};
+    return {x:p.x,z:p.z,yaw:p.yaw};
+  }
+  p._snap=null;
+  if(target)p._align={from:[x,pose.y+.1,z],to:[target.x,target.y+.1,target.z]};
+  return {x,z,yaw:pose.yaw};
+}
+const joinGuide=document.createElement('div');
+joinGuide.id='joinGuide';
+joinGuide.innerHTML='<i></i><b></b><span></span>';
+document.body.append(joinGuide);
+function joinGuideFrame(){
+  const p=Edit.sel||Build.stroke?.p,s=B3.on&&p&&p._snap;
+  const align=B3.on&&p? p._align:null;
+  let points=s?[s.from,s.to]:align?[align.from,align.to]:null;
+  if(!points&&B3.on&&p&&isStruct(p)&&p.meta.joint){
+    const q=assemblyParent(p),d=assemblyPorts(p)[p.meta.joint[1]];
+    if(q&&d){
+      const a=toWorld(p,d[0],d[1]),b=toWorld(p,d[0]+d[2]*1.2,d[1]+d[3]*1.2);
+      points=[[a[0],p.y+d[5]+.1,a[1]],[b[0],p.y+d[5]+.1,b[1]]];
     }
   }
-  if (best && !p._join)
-    try {
-      navigator.vibrate && navigator.vibrate(10);
-    } catch (_) {}
-  p._join = !!best;
-  return best || { x, z };
+  const a=points&&project(points[0]),b=points&&project(points[1]);
+  joinGuide.hidden=!(a&&b);
+  if(!a||!b)return;
+  const l=joinGuide.firstChild,mark=l.nextSibling,label=mark.nextSibling;
+  l.style.cssText=`left:${a.x}px;top:${a.y}px;width:${hypot(b.x-a.x,b.y-a.y)}px;transform:rotate(${Math.atan2(b.y-a.y,b.x-a.x)}rad)`;
+  mark.style.cssText=`left:${b.x}px;top:${b.y}px`;
+  label.style.cssText=`left:${b.x}px;top:${b.y-15}px`;
+  joinGuide.classList.toggle('blocked',!!align?.blocked&&!s);
+  label.textContent=s?'놓으면 결합 · 높이 '+m1(s.pose.y)+'m':align?(align.blocked?'다른 구조물과 겹쳐요':'각도 맞춤'):'결합됨';
 }
 document.getElementById('dkTurn').onclick = () => {
-  const p = Edit.sel;
+  let p = Edit.sel;
   if (!p) return;
+  if(isStruct(p))p=assemblyRoot(p);
   Hist.commit();
   const q = PI / 4;
-  Props.update(p, { yaw: wrapA((Math.round(p.yaw / q) + 1) * q) });
+  const a=wrapA((Math.round(p.yaw/q)+1)*q);
+  if(isStruct(p)){if(!assemblyTurnRoot(p,a))toast("다른 구조물과 겹쳐요");}else Props.update(p,{yaw:a});
   propTouchShadow(p);
   Space.dirty = true;
   Hist.commit();
@@ -309,56 +309,43 @@ for (const [el, sx, sz] of HDS) {
     if (!p || !isStruct(p)) return;
     e.stopPropagation();
     e.preventDefault();
+    if(hd || p.meta.inf || e.button!==0) return;
+    // Capture the actual handle plane and the exact touched point (not its centre).
+    const G=structGeo(p), plane=p.y+(sz<0&&p.type==='stair'?G.rise*p.meta.n:0)+.3;
+    const hit=resizePlaneHit(camRay(e.clientX,e.clientY),plane);
+    if(!hit)return;
     Hist.commit();
-    B3.fit = null;
-    hd = { el, p, o: { x: p.x, z: p.z, yaw: p.yaw }, L: p._hl, W: structGeo(p).hw };
-    p._drag = true;
-    try {
-      el.setPointerCapture(e.pointerId);
-    } catch (_) {}
+    B3.fit=null;
+    hd={el,p,id:e.pointerId,o:{x:p.x,z:p.z,yaw:p.yaw},L:p._hl,W:G.hw,per:G.per,
+      n:p.meta.n,plane,hit,sx,sz,cam:{cx,cz,cy,cameraY,range,rangeF,yaw,look,tilt,FOC}};
+    p._drag=true;
+    try {el.setPointerCapture(e.pointerId);}catch(_){}
   });
-  el.addEventListener('pointermove', e => {
-    if (!hd || hd.el !== el) return;
-    const p = hd.p,
-      hit = rayGround(e.clientX, e.clientY);
-    if (!hit) return;
-    const [a, b] = toLocal(hd.o, hit.x, hit.z);
-    if (sx) {
-      const r = { hall: [1.5, 4.5], room: [1.5, 5.5], stair: [1.25, 4.5] }[p.type],
-        w = clamp(Math.round((a * sx - 0.7 + hd.W) * 2) / 4, ...r);
-      if (w !== p.meta.w) {
-        const q = toWorld(hd.o, (w - hd.W) * sx, 0);
-        Props.update(p, { x: q[0], z: q[1], meta: { w } });
-      }
-    } else {
-      const t = b * sz + hd.L - 0.8,
-        m = {};
-      let L;
-      if (p.type === 'room') {
-        L = clamp(Math.round(t), 4, 18);
-        m.l = L;
-      } else {
-        const per = structGeo(p).per;
-        m.n = clamp(Math.round(t / per), 1, p.type === 'stair' ? 5 : 8);
-        L = m.n * per;
-      }
-      if (m.l === p.meta.l && m.n === p.meta.n) return;
-      const q = toWorld(hd.o, 0, (-hd.L + L / 2) * sz);
-      Props.update(p, { x: q[0], z: q[1], meta: m });
-    }
+  el.addEventListener('pointermove',e=>{
+    if(!hd||hd.el!==el||hd.id!==e.pointerId)return;
+    e.stopPropagation();e.preventDefault();
+    const p=hd.p;
+    if(Edit.sel!==p||!Props.list.includes(p))return;
+    const hit=resizePlaneHit(camRay(e.clientX,e.clientY),hd.plane);
+    if(!hit)return;
+    const patch=resizeStructurePatch(hd,hit,p.type);
+    if(!patch||!inZone(patch.x,patch.z))return;
+    if(Math.abs(patch.x-p.x)<1e-8&&Math.abs(patch.z-p.z)<1e-8&&Object.keys(patch.meta).every(k=>patch.meta[k]===p.meta[k]))return;
+    Props.update(p,patch);
   });
-  const up = () => {
-    if (!hd || hd.el !== el) return;
-    const p = hd.p;
-    hd = null;
-    p._drag = false;
-    Space.dirty = true;
+  const up=e=>{
+    if(!hd||hd.el!==el||hd.id!==e.pointerId)return;
+    const p=hd.p;
+    hd=null;
+    p._drag=false;
+    Space.dirty=true;
     propTouchShadow(p);
     Hist.commit();
-    planFit(p);
+    if(Edit.sel===p&&Props.list.includes(p))planFit(p);
   };
   el.addEventListener('pointerup', up);
   el.addEventListener('pointercancel', up);
+  el.addEventListener('lostpointercapture', up);
 }
 function handleFrame(p) {
   const on = !!p && UI.editMode && isStruct(p) && !p._sink && !p.meta.inf;
@@ -394,11 +381,11 @@ function enterStruct(p) {
   veil.classList.add('on');
   setTimeout(() => {
     setEdit(false);
-    const in0 = p.type === 'stair' ? -0.9 : 1.1,
+    const in0 = p.type === 'stair' && !d[5] ? -0.9 : 1.1,
       [x, z] = toWorld(p, d[0] - d[2] * in0, d[1] - d[3] * in0);
     X = x;
     Z = z;
-    HY = floorAt(x, z);
+    HY = floorAt(x, z, p.y + (d[5]||0));
     vx = vz = 0;
     const a = p.yaw,
       ox = cos(a) * d[2] + sin(a) * d[3],
@@ -470,7 +457,7 @@ function slideWalk(nx, nz, ok) {
 const V_GRD = `${SP_COM}layout(location=0)in vec3 pos;uniform vec3 eye;out vec2 w;void main(){w=pos.xz;vec3 p=pos;p+=normalize(eye-p)*.75;gl_Position=VP*vec4(p,1.);}`;
 const F_GRD = `in vec2 w;out vec4 frag;uniform float amt,time;uniform vec4 zn,bx,bh,dr[4];uniform int dn;
 float ln(vec2 p,float s,float t){vec2 g=abs(fract(p/s-.5)-.5)*s,f=fwidth(p)*.75+t;vec2 q=1.-smoothstep(f*.4,f,g);return max(q.x,q.y);}
-void main(){float d=length(w-zn.xy),in0=1.-smoothstep(zn.z-.1,zn.z+.1,d);float a=(ln(w,1.,.012)*.10+ln(w,5.,.02)*.22)*in0;float fw=fwidth(d);a=max(a,(1.-smoothstep(.05,.05+fw*1.5,abs(d-zn.z)))*.75);
+void main(){float d=max(abs(w.x-zn.x),abs(w.y-zn.y)),in0=1.-smoothstep(zn.z-.1,zn.z+.1,d);float a=(ln(w,1.,.012)*.10+ln(w,5.,.02)*.22)*in0;float fw=fwidth(d);a=max(a,(1.-smoothstep(.05,.05+fw*1.5,abs(d-zn.z)))*.75);
  if(bh.z>.5){vec2 q=w-bx.xy;vec2 l=vec2(bx.z*q.x-bx.w*q.y,bx.w*q.x+bx.z*q.y);vec2 e=abs(l)-bh.xy;float b=length(max(e,0.))+min(max(e.x,e.y),0.);float bw=fwidth(b);a=max(a,(1.-smoothstep(-bw,bw,b))*.16);a=max(a,1.-smoothstep(.05,.05+bw*1.5,abs(b)));
   for(int i=0;i<dn;i++){vec2 o=dr[i].zw,t=l-dr[i].xy;float y=dot(t,o),x=abs(dot(t,vec2(-o.y,o.x)));float mv=fract(time*.55);for(int k=0;k<3;k++){float c=y-(1.05+float(k)*.62-mv*.62);float v=abs(c-x*.75)-.11;float vw=fwidth(v);float al=(1.-smoothstep(-vw,vw,v))*step(x,.62)*smoothstep(.62,.5,x);float pos=1.05+float(k)*.62-mv*.62;al*=smoothstep(.45,.75,pos)*smoothstep(2.3,1.9,pos);a=max(a,al*.95);}}}
  a*=amt;if(a<.004)discard;frag=vec4(vec3(1.)*a,a);}`;
@@ -533,7 +520,7 @@ function structScale(p, f) {
   Props.update(p, {
     meta:
       p.type === 'room'
-        ? { w: r3(clamp(m.w * k, 1.3, 5)), h: r3(clamp(m.h * k, 2.4, 7)), l: r3(clamp(m.l * k, 4, 18)) }
+        ? { w: r3(clamp(m.w * k, 1.3, 5.5)), h: r3(clamp(m.h * k, 2.3, 7)), l: r3(clamp(m.l * k, 4, 18)) }
         : { w: r3(clamp(m.w * k, 1.1, 4.5)), h: r3(p.type === 'stair' ? m.h : clamp(m.h * k, 2.3, 6.5)) },
   });
 }
